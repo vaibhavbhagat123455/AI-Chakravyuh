@@ -14,7 +14,7 @@ An encrypted, task-scoped memory store keeps labeled context as data, verifies c
 
 A WSL2/Bubblewrap runner prototype executes a trusted configured command with no network namespace, no Windows drive mounts, read-only system paths and one writable Linux workspace. On this laptop, subprocess checks confirmed that `/mnt/c` was absent, outbound connection failed, and writes reached only the configured Linux workspace. This does not isolate against WSL kernel flaws or other processes running as the same Windows user. No desktop tool is routed through this runner yet.
 
-The local credential broker encrypts credential bytes and issues one-use, invocation-scoped leases for a fixed action/resource. It is not connected to any real account, desktop client, or MCP tool. Windows protected key provisioning, provider token revocation and adapter isolation remain future work.
+The local credential broker encrypts credential bytes and issues one-use, invocation-scoped leases for a fixed action/resource. A Windows current-user DPAPI protector now provides purpose-bound local protection for key material, but it is not yet wired into broker or demo key persistence. The broker is not connected to any real account, desktop client, or MCP tool. Provider token revocation and adapter isolation remain future work.
 
 Signed agent delegation preserves the original user and task while narrowing grants, action budgets, expiry and delegation depth. Agent registry, key lifecycle, authenticated transport and gateway enforcement are still future work.
 

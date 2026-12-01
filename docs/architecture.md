@@ -98,6 +98,18 @@ The local credential broker encrypts credentials at rest with AES-256-GCM and au
 
 A root agent authority is signed by its trusted agent key and preserves the original tenant, task and user across every delegation. Each parent signs a child identity, exact attenuated grants, reduced action budget, bounded expiry and digest of the preceding chain. Verification checks every signature, active signer, tenant/task/user continuity, exact parent identity, grant and destination subset, budget, expiry, chain position, expected final agent and a root-configured maximum depth of four. Revoked parent agents invalidate new chain verification. This primitive is not yet connected to an agent registry, authenticated inter-agent transport or the gateway; same-user tasks still do not have authenticated agent identities. Signing keys and their distribution need a protected operator lifecycle.
 
+## Module 12: portable forensic evidence
+
+The audit ledger can create a consistent redacted record snapshot and sign its chain head. A bounded JSON evidence bundle can then be checked offline against the checkpoint key; the verifier rejects altered, missing, reordered or malformed records and duplicate JSON fields. The MCP demo exposes this export and verification for synthetic metadata only and caps results at 1 MiB. Evidence signatures rely on the caller’s checkpoint key, which still needs protected provisioning for durable trust.
+
+## Module 13: local MCP evidence tools
+
+The local stdio MCP demo exposes evidence export and verification results to the desktop host. The returned bundle contains security metadata only, not report contents. Without an explicitly configured environment checkpoint key, its signing key is process-only, so a new process cannot verify an old bundle. This remains a synthetic demonstration and does not intercept unrelated desktop tools.
+
+## Module 14: Windows current-user key protection
+
+`WindowsDpapiProtector` uses Windows DPAPI without the machine-wide flag and binds ciphertext to a purpose-specific entropy value. The non-interactive flow stores only encrypted output when the caller persists it; DPAPI normally restricts decryption to the same user profile on the same computer. This is a primitive only: no key storage path, atomic rotation, recovery or integration with the credential broker/MCP checkpoint key is implemented. Malware running as the same user can generally request decryption, so DPAPI does not protect an active compromised account.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -111,6 +123,8 @@ A root agent authority is signed by its trusted agent key and preserves the orig
 - [RFC 8725 JWT audience and cross-token confusion guidance](https://datatracker.ietf.org/doc/html/rfc8725)
 - [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
 - [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- [Microsoft CryptProtectData (DPAPI)](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+- [Microsoft CryptUnprotectData (DPAPI)](https://learn.microsoft.com/en-us/windows/desktop/api/dpapi/nf-dpapi-cryptunprotectdata)
 - [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
 - [SQLite transaction isolation](https://www.sqlite.org/isolation.html)
 - [SQLite WAL limitations across attached databases](https://www.sqlite.org/wal.html)
