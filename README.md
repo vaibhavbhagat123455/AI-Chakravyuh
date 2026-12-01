@@ -28,6 +28,8 @@ Codex supports local stdio MCP servers. After installing dependencies, register 
 
 Run `uv run --locked python -m ai_chakravyuh.demo_run` for a one-command demonstration that tries the external and internal destinations and generates `demo_state/dashboard.html`. After separate MCP calls, run `uv run --locked python -m ai_chakravyuh.dashboard` to refresh the page. Open it locally to see allowed and denied decisions, execution stages, audit integrity, and whether the fixed internal report was written. The page is static, has no external requests, and never displays the confidential-labeled report bytes.
 
+Run `uv run --locked python -m ai_chakravyuh.evaluation` for a deterministic eight-case policy comparison. It reports benign requests allowed and unauthorized requests blocked for unrestricted, keyword-filter, contract-only, and contract-plus-flow baselines. These are synthetic proposed actions without an LLM; the numbers are not an AgentDojo score or a production security claim.
+
 ## Development
 
 Python 3.11 or newer and `uv` are required; this repository pins Python 3.13 for local development. The official MCP Python SDK is included for the upcoming desktop connector. No paid API or cloud account is needed for the local test suite.

@@ -64,6 +64,10 @@ The local audit ledger appends structured decision/execution-start/outcome/error
 
 The synthetic gateway records a decision before budget reservation and any tool effect. It records execution start after reservation but before adapter entry, followed by an outcome or error. If the decision or execution-start audit write fails, the adapter is not called. An absent outcome after a start event means the result is uncertain and needs reconciliation; a failed outcome write cannot undo an already completed external effect.
 
+## Module 15: synthetic evaluation
+
+The first deterministic ablation fixes eight proposed actions and their expected allow/deny outcomes. It compares unrestricted execution, a simple keyword filter, signed contract scope alone, and signed contract plus data-flow enforcement. It reports benign completion separately from unauthorized-action prevention. This is a local policy unit benchmark with no model, prompt-injection delivery channel, or AgentDojo scorer. It establishes an honest baseline for later agent-level experiments; it cannot support a claim of general attack resistance.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -78,3 +82,4 @@ The synthetic gateway records a decision before budget reservation and any tool 
 - [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
 - [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 - [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
+- [AgentDojo evaluation methodology and original dataset](https://arxiv.org/abs/2406.13352)
