@@ -91,3 +91,15 @@ class TaskContract(StrictModel):
         if len(set(pairs)) != len(pairs):
             raise ValueError("action/resource grants must be unique")
         return self
+
+
+class TaskContractRequest(StrictModel):
+    """Untrusted proposal; it cannot set approver, policy version, or issue time."""
+
+    tenant_id: Identifier
+    user_id: Identifier
+    agent_id: Identifier
+    purpose: Annotated[str, StringConstraints(min_length=3, max_length=500)]
+    duration_minutes: int = Field(strict=True, ge=1, le=1440)
+    max_actions: int = Field(strict=True, ge=1, le=100_000)
+    grants: tuple[ActionGrant, ...] = Field(min_length=1, max_length=128)

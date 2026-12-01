@@ -4,7 +4,7 @@ AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using 
 
 ## Current implementation
 
-Module 1, intent-bound authorization, is being built first. Its initial library validates immutable task contracts, signs them in a trusted process, and evaluates normalized actions against the signed scope. The package does **not** yet intercept desktop-agent tools or provide an execution gateway. A connected agent is not protected until the relevant resource is reachable only through an enforced adapter.
+Module 1, intent-bound authorization, is being built first. Its library validates immutable task contracts, issues and stores them after a trusted approval decision, and evaluates normalized actions against the signed scope. The package does **not** yet authenticate desktop-agent or approver sessions, intercept their tools, or provide an execution gateway. A connected agent is not protected until the relevant resource is reachable only through an enforced adapter.
 
 ## Development
 

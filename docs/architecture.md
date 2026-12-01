@@ -16,6 +16,8 @@ The seven project layers are: (1) identity and intent, (2) tool trust, (3) data 
 - Each grant names one exact action and canonical resource ID. It lists exact permitted destination IDs and the highest data classification it may handle. Wildcards and prefix matching are not supported.
 - The purpose text informs humans. It does not confer permission. Only structured grants do.
 - The signer runs only in a trusted service. The agent cannot issue or expand a contract by modifying its copy; the gateway verifies a signature before evaluating scope.
+- An untrusted task proposal cannot supply `approved_by`, `policy_version`, `issued_at`, or `task_id`. The issuer fills these from an authenticated approver identity, active policy, and trusted clock. The authentication adapter itself is future work and must keep the approver identity outside model-controlled input.
+- The local SQLite repository stores signed envelopes and verifies them on save and load. It has no update or delete method. It is a single-node development store, not the planned enterprise PostgreSQL deployment store.
 - Resource and destination IDs must be canonicalized by a registered adapter before evaluation. This library deliberately does not treat arbitrary paths or URLs supplied by a model as canonical identities.
 - The `max_actions` field is a signed bound. Atomic enforcement will be added with the execution-history state module. Until then, this library cannot enforce the action budget.
 - A library decision is not evidence of a real-world effect. The execution gateway and outcome receipts are separate work.
