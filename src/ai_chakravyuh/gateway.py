@@ -57,6 +57,10 @@ class ToolAdapter(Protocol):
     def execute(self, payload: bytes) -> str: ...
 
 
+class ArtifactLookup(Protocol):
+    def get(self, artifact_id: UUID) -> LabeledArtifact | None: ...
+
+
 class TrustedArtifactRegistry:
     """Gateway-owned memory registry; callers cannot add labels through the agent API."""
 
@@ -98,7 +102,7 @@ class ExecutionGateway:
         user_id: Identifier,
         agent_id: Identifier,
         contracts: SqliteContractRepository,
-        artifacts: TrustedArtifactRegistry,
+        artifacts: ArtifactLookup,
         destinations: DestinationRegistry,
         budget: ActionBudgetStore,
         contract_verifier: ContractVerifier,

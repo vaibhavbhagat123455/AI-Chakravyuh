@@ -14,7 +14,7 @@ A first synthetic execution gateway now loads the signed task and registered art
 
 The synthetic gateway also requires a short-lived, one-invocation capability signed by a separate trusted issuer. The token binds the gateway audience, task, principals, exact action and target, artifact, policy version, and request digest. Reusing its invocation ID is denied by the durable budget ledger.
 
-The local state store now supports durable task and single-invocation revocation. A new reservation checks revocation in the same transaction as its budget update. This stops future synthetic actions after revocation, but does not cancel an adapter call that has already started.
+The local state store now supports durable task and single-invocation revocation. A new reservation checks revocation in the same transaction as its budget update. This stops future synthetic actions after revocation, but does not cancel an adapter call that has already started. A separate artifact repository persists trusted labels and payload digests without storing raw content.
 
 An append-only local audit ledger records structured metadata without raw payloads. It verifies a SHA-256 event chain and can produce a separately signed checkpoint. The checkpoint must be retained outside the audit database to detect wholesale rewriting or truncation. The synthetic gateway records decisions, execution starts, outcomes and errors, and fails closed if it cannot record a decision. Independent checkpoint storage is still future work.
 

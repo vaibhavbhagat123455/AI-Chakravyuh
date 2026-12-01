@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from mcp.server import MCPServer
 
+from ai_chakravyuh.artifact_store import SqliteArtifactRepository
 from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.budget import ActionBudgetStore
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
@@ -18,7 +19,6 @@ from ai_chakravyuh.gateway import (
     AgentToolRequest,
     ExecutionGateway,
     SyntheticReportAdapter,
-    TrustedArtifactRegistry,
 )
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
@@ -72,8 +72,9 @@ def build_demo_server(state_dir: Path) -> MCPServer:
         confidentiality=DataClassification.CONFIDENTIAL,
         integrity=Integrity.UNTRUSTED,
     )
-    artifacts = TrustedArtifactRegistry()
-    artifacts.register(artifact)
+    artifacts = SqliteArtifactRepository(state_dir / "artifacts.sqlite3")
+    artifacts.initialize()
+    artifacts.register(artifact, _SYNTHETIC_CONTENT)
     destinations = DestinationRegistry(
         "demo-v1",
         (
