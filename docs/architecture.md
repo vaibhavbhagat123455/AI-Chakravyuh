@@ -82,6 +82,10 @@ An operator can sign a manifest for one server ID, tool name, release ID, comple
 
 The first verifier uses Z3 to search for a counterexample to each operator-defined forbidden route. A route specifies an exact action, resource and destination plus an optional minimum data classification and integrity label. The solver models the signed contract grants and the versioned destination clearance/trust rules. A satisfiable result returns concrete classification and integrity values that would make the route possible; an unsatisfiable result proves this invariant for this finite abstraction. Solver unknown or a policy-version mismatch is an error, never a proof. The gateway now runs configured invariants for the loaded signed task before dispatch and stops the request if any route is possible, even when the particular request is otherwise harmless. The demo configures a confidential-to-external invariant. This check does not formally verify Python code, temporal behavior, external tools or desktop isolation; contract issuance and deployment configuration review remain separate work.
 
+## Module 10: task-scoped memory integrity
+
+The first persistent memory store accepts only a trusted, payload-bound artifact with known provenance. It encrypts payload bytes with AES-256-GCM under a key supplied outside the SQLite database, authenticates the artifact label and expiry as associated data, and never allows an existing artifact ID to be overwritten. Reads require exact tenant, task and artifact IDs, verify the authenticated ciphertext and content digest, and return the original integrity label with a fixed `data` role. Expired entries are not returned. The store does not promote model output or retrieved text into trusted instructions. The current demo does not expose memory as an MCP tool. Key provisioning and rotation, authenticated ingestion, retention cleanup, rollback protection and safe use of untrusted context by a model are future work. Encryption does not protect against an attacker who controls the key or host process.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -106,3 +110,5 @@ The first verifier uses Z3 to search for a counterexample to each operator-defin
 - [ChatGPT desktop local MCP configuration](https://learn.chatgpt.com/docs/extend/mcp)
 - [ChatGPT web custom MCP plan and transport limits](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 - [Z3 official Python guide](https://github.com/microsoft/z3guide/blob/main/website/docs-programming/02%20-%20Z3%20Python/01%20-%20Introduction.md)
+- [OWASP memory and context poisoning guidance](https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/)
+- [Cryptography AES-GCM usage and nonce requirements](https://cryptography.io/en/stable/hazmat/primitives/aead/)

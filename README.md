@@ -10,6 +10,8 @@ The tool trust layer uses Ed25519-signed approvals for an exact tool descriptor,
 
 A Z3 check searches signed grants and destination rules for counterexamples to operator-defined forbidden routes. The gateway runs configured checks before dispatch and rejects a task policy that could allow a forbidden route. This proves only the finite policy abstraction; it does not verify adapter code or the desktop host.
 
+An encrypted, task-scoped memory store keeps labeled context as data, verifies ciphertext and metadata on read, and rejects unknown provenance. It is a library component and is not yet exposed to desktop agents.
+
 The repository also includes a redacted local results dashboard and an eight-case synthetic policy comparison. These show observed behavior of the current demo. They do not establish resistance to real prompt injection or production readiness.
 
 **Current boundary:** Only calls routed through this gateway are checked. Codex, Kimi, Antigravity, and ChatGPT Desktop may have their own terminal, browser, file and MCP tools that bypass it. There are no authenticated desktop or approver sessions, secure hostile-code sandbox, credential broker, real account adapters, or host-level containment yet. Do not use this prototype to protect real credentials or private data.
