@@ -19,7 +19,13 @@ async def test_mcp_demo_exposes_evidence_and_real_allow_deny_effects(tmp_path: P
     async with Client(server, raise_exceptions=True) as client:
         listed = await client.list_tools()
         names = {tool.name for tool in listed.tools}
-        assert names == {"security_status", "security_evidence", "try_synthetic_report"}
+        assert names == {
+            "security_status",
+            "security_evidence",
+            "export_security_evidence",
+            "verify_security_evidence",
+            "try_synthetic_report",
+        }
 
         status = await client.call_tool("security_status", {})
         assert status.structured_content["mode"] == "synthetic-local-demo"
@@ -50,6 +56,20 @@ async def test_mcp_demo_exposes_evidence_and_real_allow_deny_effects(tmp_path: P
         ]
         assert "dependency updates" not in str(summary)
 
+        exported = await client.call_tool("export_security_evidence", {})
+        assert exported.structured_content["verified_before_export"] is True
+        assert exported.structured_content["verification_key_persistent"] is False
+        verified = await client.call_tool(
+            "verify_security_evidence",
+            {"bundle_json": exported.structured_content["bundle_json"]},
+        )
+        assert verified.structured_content["integrity"] == "verified"
+        tampered = exported.structured_content["bundle_json"].replace(
+            '"reason":"allowed"', '"reason":"denied"', 1
+        )
+        rejected = await client.call_tool("verify_security_evidence", {"bundle_json": tampered})
+        assert rejected.is_error
+
 
 @pytest.mark.anyio
 async def test_mcp_demo_works_over_real_stdio_subprocess(tmp_path: Path) -> None:
@@ -76,3 +96,9 @@ async def test_mcp_evidence_refuses_tampered_audit(tmp_path: Path) -> None:
         result = await client.call_tool("security_evidence", {})
         assert result.is_error
         assert "verified" not in str(result)
+
+
+def test_demo_checkpoint_key_must_be_exactly_32_bytes(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("AI_CHAKRAVYUH_DEMO_CHECKPOINT_KEY", "11" * 31)
+    with pytest.raises(ValueError, match="64 hexadecimal characters"):
+        build_demo_server(tmp_path)

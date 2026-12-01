@@ -1,5 +1,6 @@
 """Local stdio MCP demo with synthetic data and no external credentials."""
 
+import hashlib
 import os
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -16,6 +17,7 @@ from ai_chakravyuh.budget import ActionBudgetStore
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
+from ai_chakravyuh.forensics import export_evidence, verify_evidence
 from ai_chakravyuh.gateway import (
     AgentToolRequest,
     ApprovedToolBinding,
@@ -35,6 +37,7 @@ from ai_chakravyuh.tool_trust import (
 )
 
 _SYNTHETIC_CONTENT = b"Synthetic private repository review: dependency updates recommended."
+_MAX_MCP_EVIDENCE_BYTES = 1 * 1024 * 1024
 
 
 def build_demo_server(state_dir: Path) -> MCPServer:
@@ -44,6 +47,16 @@ def build_demo_server(state_dir: Path) -> MCPServer:
     now = datetime.now(timezone.utc)
     task_key = secrets.token_bytes(32)
     capability_key = secrets.token_bytes(32)
+    configured_checkpoint_key = os.environ.get("AI_CHAKRAVYUH_DEMO_CHECKPOINT_KEY")
+    if configured_checkpoint_key:
+        try:
+            checkpoint_key = bytes.fromhex(configured_checkpoint_key)
+        except ValueError as exc:
+            raise ValueError("demo checkpoint key must be 64 hexadecimal characters") from exc
+        if len(checkpoint_key) != 32:
+            raise ValueError("demo checkpoint key must be 64 hexadecimal characters")
+    else:
+        checkpoint_key = secrets.token_bytes(32)
     contract = TaskContract(
         task_id=uuid4(),
         tenant_id="demo-tenant",
@@ -201,6 +214,39 @@ def build_demo_server(state_dir: Path) -> MCPServer:
             "internal_report_written": (state_dir / "internal_report.txt").is_file(),
             "external_report_written": (state_dir / "blocked_external.txt").is_file(),
             "boundary": "Only the fixed synthetic report adapter is mediated",
+        }
+
+    @mcp.tool()
+    def export_security_evidence() -> dict[str, object]:
+        """Export a bounded, redacted audit chain with a signed checkpoint."""
+
+        payload = export_evidence(audit, "demo-checkpoint-v1", checkpoint_key)
+        if len(payload) > _MAX_MCP_EVIDENCE_BYTES:
+            raise ValueError("MCP evidence export exceeds the 1 MiB response limit")
+        bundle = verify_evidence(payload, {"demo-checkpoint-v1": checkpoint_key})
+        return {
+            "verified_before_export": True,
+            "event_count": len(bundle.records),
+            "checkpoint_sha256": bundle.checkpoint.head_hash,
+            "bundle_sha256": hashlib.sha256(payload).hexdigest(),
+            "verification_key_persistent": configured_checkpoint_key is not None,
+            "bundle_json": payload.decode("utf-8"),
+        }
+
+    @mcp.tool()
+    def verify_security_evidence(bundle_json: str) -> dict[str, object]:
+        """Verify an exported bundle using this demo server's checkpoint key."""
+
+        payload = bundle_json.encode("utf-8")
+        if len(payload) > _MAX_MCP_EVIDENCE_BYTES:
+            raise ValueError("MCP evidence input exceeds the 1 MiB response limit")
+        bundle = verify_evidence(payload, {"demo-checkpoint-v1": checkpoint_key})
+        return {
+            "integrity": "verified",
+            "event_count": len(bundle.records),
+            "checkpoint_sha256": bundle.checkpoint.head_hash,
+            "bundle_sha256": hashlib.sha256(payload).hexdigest(),
+            "note": "Key persists across restarts only when configured in the environment",
         }
 
     @mcp.tool()
