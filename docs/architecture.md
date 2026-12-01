@@ -114,6 +114,16 @@ The local stdio MCP demo exposes evidence export and verification results to the
 
 The opt-in Codex `PreToolUse` command hook receives the local tool name and JSON arguments, checks an operator-maintained policy outside the repository, and permits only exact MCP tool names belonging to the configured Chakravyuh server prefix. Other local tool calls are denied, and the hook stores a hash of request data with the decision in the existing audit chain. This turns the Codex harness into an outer policy point for covered local tools while leaving the Chakravyuh MCP gateway as the intended route to real services. It is not a complete host security boundary: hosted search/browser tools and specialized paths can bypass hook coverage, and a hook timeout or execution failure can let a call proceed. Stronger industrial deployment needs managed hook policy, installation outside agent-writable paths, and a verified coverage matrix for the exact Codex version and enabled tools.
 
+## Real workspace adapter
+
+`workspace_mcp` exposes a real local file-creation capability through the existing gateway. Startup configuration selects an existing workspace and a separate security state directory. Its signed task grants only `workspace.write` on `workspace:files` to `workspace:local`, with a one-hour expiry and 100-action budget. The local process issues the task and tool approval; this is not an independently authenticated approval service. Restarting starts another task with a fresh budget.
+
+Every call binds the exact JSON request to restricted, untrusted provenance metadata, obtains a request-bound capability, reserves an action, and dispatches to `LocalWorkspaceFileAdapter`. Submitted content is treated as an untrusted MCP source, without claiming complete derivation tracking. The adapter creates only a new file, checks path components and Windows reparse points, and returns a digest receipt after flushing the file. Existing files and alternate data streams cannot be replaced. Errors are audited and reservations are not refunded. Write failures may leave partial files for operator inspection.
+
+The adapter's containment checks assume no hostile concurrent process swaps filesystem ancestors between validation and open. It is not an OS sandbox. Audit and graph stores hold metadata, while file contents exist only in the selected output file. Signed audit exports use DPAPI-backed checkpoint keys on Windows and process-only keys elsewhere. MCP callers cannot select a different destination or configure policy through these tools.
+
+Path handling references: [Python reserved Windows paths](https://docs.python.org/3/library/os.path.html#os.path.isreserved) and [exclusive file creation flags](https://docs.python.org/3/library/os.html#os.open).
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)

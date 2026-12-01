@@ -22,6 +22,23 @@ The repository also includes a redacted local results dashboard and an eight-cas
 
 **Current boundary:** Calls routed through the gateway are checked. An opt-in Codex `PreToolUse` hook can also deny many local tool calls, but hosted browser/search and some specialized paths can bypass hooks; hooks can also fail open on timeout or execution failure. Other clients, including ChatGPT web, Kimi and Antigravity, are outside this integration. There are no authenticated desktop or approver sessions, production hostile-code sandbox, real provider adapters, or mandatory OS-level containment. Do not use this prototype to protect real credentials or private data.
 
+## Real local workspace MCP
+
+The separate `ai_chakravyuh.workspace_mcp` server creates actual UTF-8 files under an explicitly configured directory. Every write passes through the signed task, capability, tool approval, budget and audit gateway. It exposes `workspace_security_status`, `create_workspace_file`, `workspace_security_evidence`, `export_workspace_evidence`, and `verify_workspace_evidence`. No paid API or remote service is needed.
+
+The configured scope lasts one hour and permits up to 100 reserved writes per server session. Each file is limited to 256 KiB. Existing files cannot be overwritten, parent folders must already exist, and traversal, Windows reserved names, alternate data streams, symlinks and junctions are rejected. Receipts include the relative filename, byte count and SHA-256. The audit stores request hashes and events, without file contents. A failed disk write may leave a partial file, and its action reservation remains consumed.
+
+Run these PowerShell commands from the repository to register a dedicated output folder:
+
+```powershell
+New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\AI-Chakravyuh-Workspace" | Out-Null
+codex mcp add ai-chakravyuh-workspace --env "AI_CHAKRAVYUH_WORKSPACE_ROOT=$env:USERPROFILE\AI-Chakravyuh-Workspace" -- "$PWD\.venv\Scripts\python.exe" -m ai_chakravyuh.workspace_mcp
+```
+
+Reload the MCP connection in the desktop host. Call `workspace_security_status`, then `create_workspace_file` with a new relative filename and real content you want to save. Call `workspace_security_evidence` to see the recorded execution. An attempt to use `../outside.txt` or overwrite that filename returns an error and records `adapter_failed`. The earlier Codex hook allowlist does not include this server; its installation and coverage must be reviewed separately before enabling that hook again.
+
+Security state defaults to `%LOCALAPPDATA%\AI-Chakravyuh\workspace-state`; override it with `AI_CHAKRAVYUH_WORKSPACE_STATE`. State and workspace directories cannot contain each other. Windows checkpoint keys persist with current-user DPAPI; on other systems they last only for the server process. Agent-submitted text is conservatively labeled restricted and untrusted. This is local configured authority, without an independently authenticated approver or a complete record of the agent's source dependencies. Restarting starts a new task and budget. This adapter does not isolate a hostile concurrent local process: path validation and opening are separate operations. Use a dedicated output folder, and do not automatically execute files it creates. Other desktop tools remain outside this gateway.
+
 ## Local MCP demonstration
 
 Run `uv run --locked python -m ai_chakravyuh.demo_mcp` from the repository to start a local stdio MCP server. It exposes `security_status`, `try_synthetic_report`, `security_evidence`, `codex_hook_evidence`, `export_security_evidence`, and `verify_security_evidence`. The report content is fixed synthetic data. An internal destination writes only `demo_state/internal_report.txt`; an external destination is denied with no file or network effect. The evidence tools verify the audit chain and return redacted stages, reasons, a chain head and observed fixed-file effects. Evidence export returns a signed JSON bundle capped at 1 MiB; the verifier detects modified events, removed records and invalid checkpoint signatures. The server returns verdicts and metadata, not the confidential-labeled report bytes. `demo_state/` is ignored by Git.
