@@ -24,6 +24,7 @@ from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, Signed
 from ai_chakravyuh.contracts import ActionName, Identifier, OpaqueId, StrictModel
 from ai_chakravyuh.flow import DestinationRegistry, OutboundAction, evaluate_outbound_action
 from ai_chakravyuh.graph import GraphAction, SqliteExecutionGraph
+from ai_chakravyuh.policy_proof import ForbiddenRoute, PolicyProofError, verify_forbidden_routes
 from ai_chakravyuh.provenance import LabeledArtifact
 from ai_chakravyuh.signing import ContractVerifier
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -123,6 +124,7 @@ class ExecutionGateway:
         audit: AuditLedger,
         graph: SqliteExecutionGraph,
         tool_trust: ToolTrustVerifier,
+        policy_invariants: tuple[ForbiddenRoute, ...],
         adapters: Mapping[tuple[str, str, str], ApprovedToolBinding],
     ) -> None:
         self._tenant_id = tenant_id
@@ -137,6 +139,10 @@ class ExecutionGateway:
         self._audit = audit
         self._graph = graph
         self._tool_trust = tool_trust
+        self._policy_invariants = tuple(
+            ForbiddenRoute.model_validate(rule.model_dump(mode="python", warnings="error"))
+            for rule in policy_invariants
+        )
         self._adapters = dict(adapters)
 
     def _record(self, request: AgentToolRequest, kind: str, reason: str, digest: str) -> None:
@@ -184,6 +190,18 @@ class ExecutionGateway:
         if envelope is None:
             self._record(request, "error", "task_not_found", fallback_digest)
             raise GatewayRequestError("task does not exist for this tenant")
+        try:
+            proof = verify_forbidden_routes(
+                envelope,
+                self._contract_verifier,
+                self._destinations,
+                self._policy_invariants,
+            )
+            if not proof.proven:
+                raise PolicyProofError("approved task policy violates a forbidden route")
+        except PolicyProofError:
+            self._record(request, "error", "policy_proof_failed", fallback_digest)
+            raise
         artifact = self._artifacts.get(request.artifact_id)
         if artifact is None:
             self._record(request, "error", "artifact_not_registered", fallback_digest)

@@ -8,7 +8,7 @@ The local core includes signed task contracts, strict action and destination sco
 
 The tool trust layer uses Ed25519-signed approvals for an exact tool descriptor, server identity, active release and validity window. The gateway verifies its registered adapter descriptor before dispatch. The local demonstration creates ephemeral approvals in the trusted process; it does not yet provide a separate operator approval service, server binary attestation, or a general external MCP client.
 
-An offline Z3 check can search signed grants and destination rules for counterexamples to operator-defined forbidden routes. It proves only that finite policy abstraction and is not yet a mandatory startup gate.
+A Z3 check searches signed grants and destination rules for counterexamples to operator-defined forbidden routes. The gateway runs configured checks before dispatch and rejects a task policy that could allow a forbidden route. This proves only the finite policy abstraction; it does not verify adapter code or the desktop host.
 
 The repository also includes a redacted local results dashboard and an eight-case synthetic policy comparison. These show observed behavior of the current demo. They do not establish resistance to real prompt injection or production readiness.
 

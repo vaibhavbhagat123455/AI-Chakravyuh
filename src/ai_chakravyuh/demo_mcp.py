@@ -23,6 +23,7 @@ from ai_chakravyuh.gateway import (
     SyntheticReportAdapter,
 )
 from ai_chakravyuh.graph import SqliteExecutionGraph
+from ai_chakravyuh.policy_proof import ForbiddenRoute
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -147,6 +148,14 @@ def build_demo_server(state_dir: Path) -> MCPServer:
                 ("demo-synthetic-server", "write_internal"): "v1",
                 ("demo-synthetic-server", "write_external"): "v1",
             },
+        ),
+        policy_invariants=(
+            ForbiddenRoute(
+                action="report.write",
+                resource="report:synthetic",
+                destination="web:external",
+                minimum_classification=DataClassification.CONFIDENTIAL,
+            ),
         ),
         adapters={
             ("report.write", "report:synthetic", "report:internal"): binding(
