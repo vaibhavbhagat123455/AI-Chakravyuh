@@ -188,6 +188,52 @@ class AuditLedger:
             signature=_checkpoint_signature(sequence, head, checked_at, key_id, secret),
         )
 
+    def export_snapshot(
+        self, key_id: str, secret: bytes, *, now: datetime | None = None
+    ) -> tuple[list[AuditRecord], AuditCheckpoint]:
+        """Return one verified, consistent history snapshot and its signed head."""
+        if not key_id or not isinstance(secret, bytes) or len(secret) < 32:
+            raise ValueError("checkpoint key and at least 32 secret bytes are required")
+        checked_at = now or datetime.now(timezone.utc)
+        if checked_at.tzinfo is None or checked_at.utcoffset() != timedelta(0):
+            raise ValueError("checkpoint time must be UTC")
+        records: list[AuditRecord] = []
+        sequence = 0
+        head = _GENESIS
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            rows = connection.execute(
+                "SELECT sequence, event_json, previous_hash, event_hash "
+                "FROM audit_events ORDER BY sequence"
+            )
+            for stored_sequence, event_json, previous_hash, event_hash in rows:
+                if stored_sequence != sequence + 1 or previous_hash != head:
+                    raise AuditIntegrityError("audit sequence or chain link changed")
+                try:
+                    event = AuditEvent.model_validate_json(event_json)
+                except Exception as exc:
+                    raise AuditIntegrityError("audit event is invalid") from exc
+                if not hmac.compare_digest(_event_hash(stored_sequence, head, event), event_hash):
+                    raise AuditIntegrityError("audit event hash changed")
+                records.append(
+                    AuditRecord(
+                        sequence=stored_sequence,
+                        previous_hash=previous_hash,
+                        event_hash=event_hash,
+                        event=event,
+                    )
+                )
+                sequence, head = stored_sequence, event_hash
+            connection.rollback()
+        checkpoint = AuditCheckpoint(
+            sequence=sequence,
+            head_hash=head,
+            created_at=checked_at,
+            key_id=key_id,
+            signature=_checkpoint_signature(sequence, head, checked_at, key_id, secret),
+        )
+        return records, checkpoint
+
     def recent_events(self, limit: int = 100) -> list[AuditEvent]:
         if not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
@@ -229,3 +275,33 @@ class AuditLedger:
         sequence, head = self.verify(through_sequence=checked.sequence)
         if sequence != checked.sequence or head != checked.head_hash:
             raise AuditIntegrityError("audit history does not match checkpoint")
+
+
+def verify_exported_records(
+    records: list[AuditRecord], checkpoint: AuditCheckpoint, keys: dict[str, bytes]
+) -> None:
+    """Verify an exported full chain against its independently held checkpoint key."""
+    checked = AuditCheckpoint.model_validate(checkpoint.model_dump(mode="python", warnings="error"))
+    secret = keys.get(checked.key_id)
+    if secret is None or not hmac.compare_digest(
+        checked.signature,
+        _checkpoint_signature(
+            checked.sequence, checked.head_hash, checked.created_at, checked.key_id, secret
+        ),
+    ):
+        raise AuditIntegrityError("checkpoint signature is invalid")
+    sequence, head = 0, _GENESIS
+    for record in records:
+        checked_record = AuditRecord.model_validate(
+            record.model_dump(mode="python", warnings="error")
+        )
+        if checked_record.sequence != sequence + 1 or checked_record.previous_hash != head:
+            raise AuditIntegrityError("exported audit sequence or chain link changed")
+        if not hmac.compare_digest(
+            _event_hash(checked_record.sequence, head, checked_record.event),
+            checked_record.event_hash,
+        ):
+            raise AuditIntegrityError("exported audit event hash changed")
+        sequence, head = checked_record.sequence, checked_record.event_hash
+    if sequence != checked.sequence or head != checked.head_hash:
+        raise AuditIntegrityError("exported audit history does not match checkpoint")
