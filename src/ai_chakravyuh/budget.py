@@ -193,3 +193,12 @@ class ActionBudgetStore:
             return connection.execute(
                 "SELECT COUNT(*) FROM action_reservations WHERE task_id = ?", (str(task_id),)
             ).fetchone()[0]
+
+    def is_task_revoked(self, task_id: UUID) -> bool:
+        with closing(self._connect()) as connection:
+            return (
+                connection.execute(
+                    "SELECT 1 FROM task_revocations WHERE task_id = ?", (str(task_id),)
+                ).fetchone()
+                is not None
+            )

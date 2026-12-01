@@ -20,6 +20,8 @@ An append-only local audit ledger records structured metadata without raw payloa
 
 Module 3 now has a task-scoped execution graph store for action, agent, artifact, resource and destination relationships, action order, and data derivation. It supports persisted history and reachability queries. The synthetic gateway records decisions in this graph before a tool effect and fails closed if the graph write fails. History-aware pre-execution rules are still to be added.
 
+A rule-based incident service can detect three distinct denied invocations within five minutes and revoke the task for future reservations. It is operator-only for now: the synthetic MCP endpoint does not expose containment, because unauthenticated callers must not be able to shut down another task by sending deliberate denials.
+
 ## Local MCP demonstration
 
 Run `uv run --locked python -m ai_chakravyuh.demo_mcp` from the repository to start a local stdio MCP server. It exposes `security_status` and `try_synthetic_report`. The report content is fixed synthetic data. An internal destination writes only `demo_state/internal_report.txt`; an external destination is denied with no file or network effect. The server returns verdicts, not the confidential-labeled report bytes. `demo_state/` is ignored by Git.

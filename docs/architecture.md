@@ -68,6 +68,10 @@ The synthetic gateway records a decision before budget reservation and any tool 
 
 The first deterministic ablation fixes eight proposed actions and their expected allow/deny outcomes. It compares unrestricted execution, a simple keyword filter, signed contract scope alone, and signed contract plus data-flow enforcement. It reports benign completion separately from unauthorized-action prevention. This is a local policy unit benchmark with no model, prompt-injection delivery channel, or AgentDojo scorer. It establishes an honest baseline for later agent-level experiments; it cannot support a claim of general attack resistance.
 
+## Modules 9 and 13: anomaly signal and containment
+
+The first detector counts distinct denied invocations for one task within a five-minute window; duplicate stage events, older requests, and other tasks do not count. A trusted operator service verifies the audit chain, records an incident signal, revokes the task in the reservation database, and records containment. Subsequent reservations fail. This service is intentionally absent from the unauthenticated synthetic MCP interface, where agent-controlled denials could otherwise cause a denial of service. An authenticated operator interface, incident queue, cancellation of in-flight work and configurable policy are future work.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -83,3 +87,4 @@ The first deterministic ablation fixes eight proposed actions and their expected
 - [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 - [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
 - [AgentDojo evaluation methodology and original dataset](https://arxiv.org/abs/2406.13352)
+- [OWASP excessive-agency circuit-breaker guidance](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)
