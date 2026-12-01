@@ -18,6 +18,12 @@ The local state store now supports durable task and single-invocation revocation
 
 An append-only local audit ledger records structured metadata without raw payloads. It verifies a SHA-256 event chain and can produce a separately signed checkpoint. The checkpoint must be retained outside the audit database to detect wholesale rewriting or truncation. The synthetic gateway records decisions, execution starts, outcomes and errors, and fails closed if it cannot record a decision. Independent checkpoint storage is still future work.
 
+## Local MCP demonstration
+
+Run `uv run --locked python -m ai_chakravyuh.demo_mcp` from the repository to start a local stdio MCP server. It exposes `security_status` and `try_synthetic_report`. The report content is fixed synthetic data. An internal destination writes only `demo_state/internal_report.txt`; an external destination is denied with no file or network effect. The server returns verdicts, not the confidential-labeled report bytes. `demo_state/` is ignored by Git.
+
+Codex supports local stdio MCP servers. After installing dependencies, register this demo with `codex mcp add ai-chakravyuh-demo -- <absolute-path-to-repo>/.venv/Scripts/python.exe -m ai_chakravyuh.demo_mcp`, using the actual Windows path to `python.exe`. Confirm it with `codex mcp list`. ChatGPT desktop exposes custom servers under **Settings > MCP servers**; configure the same executable and module there when the local server option is available. This demo does not protect other built-in desktop tools or real accounts.
+
 ## Development
 
 Python 3.11 or newer and `uv` are required; this repository pins Python 3.13 for local development. The official MCP Python SDK is included for the upcoming desktop connector. No paid API or cloud account is needed for the local test suite.

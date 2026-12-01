@@ -40,6 +40,8 @@ The first execution path takes only task ID, invocation ID, artifact ID, action,
 
 This gateway is a library prototype inside one process. The artifact registry is currently in memory, and there is no authenticated desktop protocol server or host-level tool isolation. An agent that can directly call native tools or modify the gateway process can bypass it. Real external services, credentials and confidential data must stay out until those boundaries are built and tested.
 
+A local stdio MCP server now exposes only two synthetic demo tools. Its report bytes are fixed by the server, and the external destination adapter is a local sentinel file that policy must never reach. In-memory and subprocess MCP client tests verify the same deny decision and filesystem state. This proves the integration path for a local host, not containment of unrestricted desktop tools.
+
 ## Request-bound capabilities
 
 A trusted issuer may mint a short-lived capability only after the same signed contract and data-flow checks allow the exact request. The capability has an explicit gateway audience and binds one invocation ID, task, tenant, user, agent, operation, resource, destination, artifact, request digest and policy version. A separate HMAC key and domain prefix prevent substitution for a task contract signature. The gateway verifies the token before budget reservation and execution; a changed request, wrong audience, expired token, bad signature or repeated invocation fails closed. Identity authentication at issuance and in-flight cancellation remain to be implemented.
