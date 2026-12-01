@@ -28,7 +28,9 @@ This design only controls calls routed through its gateway. Built-in terminal, b
 
 ## Module 2: provenance and labels
 
-Trusted adapters bind a confidentiality label, integrity label, and source ID to exact payload bytes using a SHA-256 digest. A derived model output inherits the most restrictive confidentiality and the least trusted integrity of every known input. Model output is always marked untrusted. Missing or excessive dependency information becomes `restricted` and `untrusted` with an unknown source; the system does not silently drop provenance. These labels are not yet connected to a registered destination policy or an execution gateway.
+Trusted adapters bind a confidentiality label, integrity label, source ID, tenant, and task to exact payload bytes using a SHA-256 digest. A derived model output inherits the most restrictive confidentiality and the least trusted integrity of every known input. Model output is always marked untrusted. Missing or excessive dependency information becomes `restricted` and `untrusted` with an unknown source; the system does not silently drop provenance.
+
+An outbound decision now requires a valid signed task scope, matching artifact tenant and task, matching payload bytes, and a versioned destination rule. A public destination cannot receive confidential data even when a contract lists that destination. A destination that requires trusted input rejects model output. Unknown provenance is denied. The request digest binds the exact payload digest and label digest for future audit and approval use. The destination registry and artifacts must be supplied by the trusted gateway, not by an agent request. This is still a decision library; no tool side effect is intercepted yet.
 
 ## References
 

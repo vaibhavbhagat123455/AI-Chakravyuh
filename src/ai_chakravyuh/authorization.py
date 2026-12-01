@@ -6,6 +6,8 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
+from pydantic import Field
+
 from ai_chakravyuh.contracts import (
     CLASSIFICATION_RANK,
     ActionName,
@@ -31,6 +33,9 @@ class ActionContext(StrictModel):
     resource: OpaqueId
     destination: OpaqueId | None = None
     data_classification: DataClassification
+    artifact_id: UUID | None = None
+    content_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    label_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class DecisionReason(str, Enum):
@@ -46,6 +51,13 @@ class DecisionReason(str, Enum):
     RESOURCE_OUT_OF_SCOPE = "resource_out_of_scope"
     DESTINATION_OUT_OF_SCOPE = "destination_out_of_scope"
     CLASSIFICATION_TOO_HIGH = "classification_too_high"
+    ARTIFACT_SCOPE_MISMATCH = "artifact_scope_mismatch"
+    PAYLOAD_DIGEST_MISMATCH = "payload_digest_mismatch"
+    FLOW_POLICY_VERSION_MISMATCH = "flow_policy_version_mismatch"
+    DESTINATION_UNREGISTERED = "destination_unregistered"
+    UNKNOWN_PROVENANCE = "unknown_provenance"
+    DESTINATION_CLEARANCE_EXCEEDED = "destination_clearance_exceeded"
+    UNTRUSTED_INPUT = "untrusted_input"
 
 
 class Decision(StrictModel):

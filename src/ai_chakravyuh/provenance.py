@@ -11,6 +11,7 @@ from pydantic import Field, model_validator
 from ai_chakravyuh.contracts import (
     CLASSIFICATION_RANK,
     DataClassification,
+    Identifier,
     OpaqueId,
     StrictModel,
 )
@@ -46,6 +47,8 @@ class LabeledArtifact(StrictModel):
     """Metadata bound to exact payload bytes; raw data is not stored here."""
 
     artifact_id: UUID
+    tenant_id: Identifier
+    task_id: UUID
     content_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     label: DataLabel
 
@@ -91,6 +94,8 @@ def _digest(payload: bytes) -> str:
 def bind_source(
     payload: bytes,
     *,
+    tenant_id: str,
+    task_id: UUID,
     source_id: str,
     confidentiality: DataClassification,
     integrity: Integrity,
@@ -99,6 +104,8 @@ def bind_source(
 
     return LabeledArtifact(
         artifact_id=uuid4(),
+        tenant_id=tenant_id,
+        task_id=task_id,
         content_sha256=_digest(payload),
         label=DataLabel(
             confidentiality=confidentiality,
@@ -112,18 +119,31 @@ def derive_model_output(
     payload: bytes,
     inputs: Iterable[LabeledArtifact],
     *,
+    tenant_id: str,
+    task_id: UUID,
     complete_context: bool,
 ) -> LabeledArtifact:
     """A model's output is untrusted and inherits all context dependencies."""
 
-    labels = (artifact.label for artifact in inputs)
+    artifacts = tuple(inputs)
+    if any(
+        artifact.tenant_id != tenant_id or artifact.task_id != task_id for artifact in artifacts
+    ):
+        raise ValueError("cross-tenant or cross-task derivation is forbidden")
+    labels = (artifact.label for artifact in artifacts)
     combined = join_labels(labels, complete_dependencies=complete_context)
     label = DataLabel(
         confidentiality=combined.confidentiality,
         integrity=Integrity.UNTRUSTED,
         source_ids=combined.source_ids,
     )
-    return LabeledArtifact(artifact_id=uuid4(), content_sha256=_digest(payload), label=label)
+    return LabeledArtifact(
+        artifact_id=uuid4(),
+        tenant_id=tenant_id,
+        task_id=task_id,
+        content_sha256=_digest(payload),
+        label=label,
+    )
 
 
 def verify_payload(artifact: LabeledArtifact, payload: bytes) -> bool:
