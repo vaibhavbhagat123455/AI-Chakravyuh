@@ -19,7 +19,7 @@ The seven project layers are: (1) identity and intent, (2) tool trust, (3) data 
 - An untrusted task proposal cannot supply `approved_by`, `policy_version`, `issued_at`, or `task_id`. The issuer fills these from an authenticated approver identity, active policy, and trusted clock. The authentication adapter itself is future work and must keep the approver identity outside model-controlled input.
 - The local SQLite repository stores signed envelopes and verifies them on save and load. It has no update or delete method. It is a single-node development store, not the planned enterprise PostgreSQL deployment store.
 - Resource and destination IDs must be canonicalized by a registered adapter before evaluation. This library deliberately does not treat arbitrary paths or URLs supplied by a model as canonical identities.
-- The `max_actions` field is a signed bound. Atomic enforcement will be added with the execution-history state module. Until then, this library cannot enforce the action budget.
+- The `max_actions` field is a signed bound. The local SQLite action ledger atomically reserves one slot after all outbound policy gates allow. Reservations are never refunded, including after crashes or failed side effects, so a replay or uncertain outcome cannot exceed the signed limit. The gateway must generate a unique invocation ID and call this ledger before the adapter executes.
 - A library decision is not evidence of a real-world effect. The execution gateway and outcome receipts are separate work.
 
 ## Threat boundary
@@ -32,6 +32,8 @@ Trusted adapters bind a confidentiality label, integrity label, source ID, tenan
 
 An outbound decision now requires a valid signed task scope, matching artifact tenant and task, matching payload bytes, and a versioned destination rule. A public destination cannot receive confidential data even when a contract lists that destination. A destination that requires trusted input rejects model output. Unknown provenance is denied. The request digest binds the exact payload digest and label digest for future audit and approval use. The destination registry and artifacts must be supplied by the trusted gateway, not by an agent request. This is still a decision library; no tool side effect is intercepted yet.
 
+The budget ledger calls this outbound decision itself rather than trusting a caller-supplied allow flag. SQLite `BEGIN IMMEDIATE` serializes reservation checks and inserts across connections; one writer can hold the transaction at a time. This local ledger does not yet contain adapter outcome receipts or distributed deployment coordination.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -40,3 +42,5 @@ An outbound decision now requires a valid signed task scope, matching artifact t
 - [CaMeL research artifact and paper](https://github.com/google-research/camel-prompt-injection)
 - [Fides information-flow research](https://www.microsoft.com/en-us/research/publication/securing-ai-agents-with-information-flow-control/)
 - [NIST SP 800-53 AC-4 information-flow enforcement](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf)
+- [SQLite transaction semantics](https://www.sqlite.org/lang_transaction.html)
+- [Python SQLite transaction control](https://docs.python.org/3/library/sqlite3.html#transaction-control)

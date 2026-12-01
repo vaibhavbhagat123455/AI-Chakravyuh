@@ -8,6 +8,8 @@ Module 1, intent-bound authorization, is being built first. Its library validate
 
 Module 2 now has a conservative provenance core: trusted adapters can bind labels to task-scoped payload digests, and model output inherits all known input labels. Incomplete dependency information is treated as restricted and untrusted. Outbound decisions combine this label with a signed task contract and a versioned destination rule. The gateway that must enforce these decisions before a side effect is future work.
 
+A local SQLite action ledger now reserves a slot against the signed action budget before an outbound side effect. It rejects duplicate invocation IDs and stops concurrent requests at the task limit. Actual tool interception and outcome receipts are still to be built.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
