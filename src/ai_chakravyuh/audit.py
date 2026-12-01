@@ -94,13 +94,15 @@ def _checkpoint_signature(
 class AuditLedger:
     """Local event store. Export signed checkpoints to a separate trusted location."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, read_only: bool = False) -> None:
         if not path.parent.is_dir():
             raise ValueError("audit database parent directory must already exist")
         self._path = path
+        self._read_only = read_only
 
     def _connect(self) -> sqlite3.Connection:
-        connection = sqlite3.connect(self._path, timeout=5, isolation_level=None)
+        location = self._path.resolve().as_uri() + "?mode=ro" if self._read_only else self._path
+        connection = sqlite3.connect(location, uri=self._read_only, timeout=5, isolation_level=None)
         connection.execute("PRAGMA busy_timeout = 5000")
         return connection
 

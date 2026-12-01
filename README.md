@@ -65,6 +65,10 @@ Run `uv run --locked python -m ai_chakravyuh.evaluation` for a deterministic eig
 
 ## Development
 
+Check workspace setup with `uv run --locked python -m ai_chakravyuh.doctor` from the repository. Add `--json` for structured output or `--config <path>` to inspect a specific Codex user config. It checks package installation in the current interpreter, the workspace MCP launch entry, directory separation, and the existing audit hash chain through a read-only SQLite connection. It does not execute configured commands, change configuration, create missing state, or print unrelated environment values. Missing audit history is marked pending; failed checks return exit code 1. Host tool discovery, managed/project overrides, hooks, write permissions and external checkpoint verification require separate validation.
+
+Implementation references: [Python TOML parsing](https://docs.python.org/3/library/tomllib.html) and [installed package metadata](https://docs.python.org/3/library/importlib.metadata.html).
+
 Python 3.11 or newer and `uv` are required; this repository pins Python 3.13 for local development. The official MCP Python SDK is included for the upcoming desktop connector. No paid API or cloud account is needed for the local test suite.
 
 ```sh
