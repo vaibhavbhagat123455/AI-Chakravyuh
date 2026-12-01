@@ -52,6 +52,10 @@ def test_modified_event_is_detected(tmp_path: Path) -> None:
         )
     with pytest.raises(AuditIntegrityError, match="hash changed"):
         ledger.verify()
+    with pytest.raises(AuditIntegrityError, match="hash changed"):
+        ledger.append(event("allowed"))
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM audit_events").fetchone()[0] == 1
 
 
 def test_signed_checkpoint_detects_truncated_history(tmp_path: Path) -> None:

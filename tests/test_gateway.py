@@ -8,7 +8,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pydantic import ValidationError
 
-from ai_chakravyuh.audit import AuditLedger
+from ai_chakravyuh.audit import AuditEvent, AuditIntegrityError, AuditLedger
 from ai_chakravyuh.authorization import DecisionReason
 from ai_chakravyuh.budget import ActionBudgetStore, DuplicateInvocationError, ForbiddenSequence
 from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, TrustedCapabilityIssuer
@@ -285,6 +285,28 @@ def test_audit_failure_prevents_tool_execution(tmp_path: Path, monkeypatch) -> N
 
     monkeypatch.setattr(AuditLedger, "append", fail_append)
     with pytest.raises(OSError, match="audit outage"):
+        gateway.execute(request)
+    assert budget.used(request.task_id) == 0
+    assert not (tmp_path / "internal.txt").exists()
+
+
+def test_tampered_audit_blocks_new_tool_effect(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    ledger = AuditLedger(tmp_path / "audit.sqlite3")
+    ledger.append(
+        AuditEvent(
+            task_id=request.task_id,
+            invocation_id=request.invocation_id,
+            occurred_at=datetime.now(timezone.utc),
+            kind="decision",
+            reason="allowed",
+            request_digest="a" * 64,
+            policy_version="policy-v1",
+        )
+    )
+    with sqlite3.connect(tmp_path / "audit.sqlite3") as connection:
+        connection.execute("UPDATE audit_events SET event_hash = ? WHERE sequence = 1", ("0" * 64,))
+    with pytest.raises(AuditIntegrityError):
         gateway.execute(request)
     assert budget.used(request.task_id) == 0
     assert not (tmp_path / "internal.txt").exists()

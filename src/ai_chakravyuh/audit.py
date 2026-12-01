@@ -123,11 +123,8 @@ class AuditLedger:
         with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             try:
-                last = connection.execute(
-                    "SELECT sequence, event_hash FROM audit_events ORDER BY sequence DESC LIMIT 1"
-                ).fetchone()
-                sequence = 1 if last is None else last[0] + 1
-                previous_hash = _GENESIS if last is None else last[1]
+                last_sequence, previous_hash = self._verify_connection(connection)
+                sequence = last_sequence + 1
                 digest = _event_hash(sequence, previous_hash, checked)
                 connection.execute(
                     "INSERT INTO audit_events "
@@ -142,31 +139,37 @@ class AuditLedger:
             sequence=sequence, previous_hash=previous_hash, event_hash=digest, event=checked
         )
 
-    def verify(self, *, through_sequence: int | None = None) -> tuple[int, str]:
+    @staticmethod
+    def _verify_connection(
+        connection: sqlite3.Connection, through_sequence: int | None = None
+    ) -> tuple[int, str]:
         sequence = 0
         head = _GENESIS
-        with closing(self._connect()) as connection:
-            rows = connection.execute(
-                "SELECT sequence, event_json, previous_hash, event_hash "
-                "FROM audit_events ORDER BY sequence"
-            )
-            for row in rows:
-                if through_sequence is not None and sequence >= through_sequence:
-                    break
-                stored_sequence, event_json, previous_hash, event_hash = row
-                if stored_sequence != sequence + 1 or previous_hash != head:
-                    raise AuditIntegrityError("audit sequence or chain link changed")
-                try:
-                    event = AuditEvent.model_validate_json(event_json)
-                except Exception as exc:
-                    raise AuditIntegrityError("audit event is invalid") from exc
-                if not hmac.compare_digest(_event_hash(stored_sequence, head, event), event_hash):
-                    raise AuditIntegrityError("audit event hash changed")
-                sequence = stored_sequence
-                head = event_hash
+        rows = connection.execute(
+            "SELECT sequence, event_json, previous_hash, event_hash "
+            "FROM audit_events ORDER BY sequence"
+        )
+        for row in rows:
+            if through_sequence is not None and sequence >= through_sequence:
+                break
+            stored_sequence, event_json, previous_hash, event_hash = row
+            if stored_sequence != sequence + 1 or previous_hash != head:
+                raise AuditIntegrityError("audit sequence or chain link changed")
+            try:
+                event = AuditEvent.model_validate_json(event_json)
+            except Exception as exc:
+                raise AuditIntegrityError("audit event is invalid") from exc
+            if not hmac.compare_digest(_event_hash(stored_sequence, head, event), event_hash):
+                raise AuditIntegrityError("audit event hash changed")
+            sequence = stored_sequence
+            head = event_hash
         if through_sequence is not None and sequence != through_sequence:
             raise AuditIntegrityError("audit history is shorter than checkpoint")
         return sequence, head
+
+    def verify(self, *, through_sequence: int | None = None) -> tuple[int, str]:
+        with closing(self._connect()) as connection:
+            return self._verify_connection(connection, through_sequence)
 
     def create_checkpoint(
         self, key_id: str, secret: bytes, *, now: datetime | None = None
