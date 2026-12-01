@@ -1,0 +1,23 @@
+# AI Chakravyuh
+
+AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using AI agents. The gateway will mediate supported side effects using approved task contracts, policy, data provenance, execution history, and isolated tool adapters.
+
+## Current implementation
+
+Module 1, intent-bound authorization, is being built first. Its initial library validates immutable task contracts, signs them in a trusted process, and evaluates normalized actions against the signed scope. The package does **not** yet intercept desktop-agent tools or provide an execution gateway. A connected agent is not protected until the relevant resource is reachable only through an enforced adapter.
+
+## Development
+
+Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
+
+```sh
+uv sync --extra dev
+uv run pytest
+uv run ruff check .
+```
+
+The intended architecture and trust boundaries are described in [docs/architecture.md](docs/architecture.md).
+
+## Status
+
+This repository is under active development. Do not use it to protect real credentials or production resources yet.
