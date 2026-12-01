@@ -26,6 +26,8 @@ Run `uv run --locked python -m ai_chakravyuh.demo_mcp` from the repository to st
 
 Codex supports local stdio MCP servers. After installing dependencies, register this demo with `codex mcp add ai-chakravyuh-demo -- <absolute-path-to-repo>/.venv/Scripts/python.exe -m ai_chakravyuh.demo_mcp`, using the actual Windows path to `python.exe`. Confirm it with `codex mcp list`. ChatGPT desktop exposes custom servers under **Settings > MCP servers**; configure the same executable and module there when the local server option is available. This demo does not protect other built-in desktop tools or real accounts.
 
+Run `uv run --locked python -m ai_chakravyuh.demo_run` for a one-command demonstration that tries the external and internal destinations and generates `demo_state/dashboard.html`. After separate MCP calls, run `uv run --locked python -m ai_chakravyuh.dashboard` to refresh the page. Open it locally to see allowed and denied decisions, execution stages, audit integrity, and whether the fixed internal report was written. The page is static, has no external requests, and never displays the confidential-labeled report bytes.
+
 ## Development
 
 Python 3.11 or newer and `uv` are required; this repository pins Python 3.13 for local development. The official MCP Python SDK is included for the upcoming desktop connector. No paid API or cloud account is needed for the local test suite.

@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import sqlite3
+from collections import deque
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -183,6 +184,32 @@ class AuditLedger:
             key_id=key_id,
             signature=_checkpoint_signature(sequence, head, checked_at, key_id, secret),
         )
+
+    def recent_events(self, limit: int = 100) -> list[AuditEvent]:
+        if not 1 <= limit <= 1000:
+            raise ValueError("limit must be between 1 and 1000")
+        recent: deque[AuditEvent] = deque(maxlen=limit)
+        sequence = 0
+        head = _GENESIS
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN")
+            rows = connection.execute(
+                "SELECT sequence, event_json, previous_hash, event_hash "
+                "FROM audit_events ORDER BY sequence"
+            )
+            for stored_sequence, event_json, previous_hash, event_hash in rows:
+                if stored_sequence != sequence + 1 or previous_hash != head:
+                    raise AuditIntegrityError("audit sequence or chain link changed")
+                try:
+                    event = AuditEvent.model_validate_json(event_json)
+                except Exception as exc:
+                    raise AuditIntegrityError("audit event is invalid") from exc
+                if not hmac.compare_digest(_event_hash(stored_sequence, head, event), event_hash):
+                    raise AuditIntegrityError("audit event hash changed")
+                recent.append(event)
+                sequence, head = stored_sequence, event_hash
+            connection.rollback()
+        return list(reversed(recent))
 
     def verify_checkpoint(self, checkpoint: AuditCheckpoint, keys: dict[str, bytes]) -> None:
         checked = AuditCheckpoint.model_validate(
