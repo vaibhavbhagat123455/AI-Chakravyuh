@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.authorization import DecisionReason
-from ai_chakravyuh.budget import ActionBudgetStore, DuplicateInvocationError
+from ai_chakravyuh.budget import ActionBudgetStore, DuplicateInvocationError, ForbiddenSequence
 from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
@@ -38,7 +38,12 @@ KEY = b"test-only-secret-key-with-more-than-32-bytes"
 CAPABILITY_KEY = b"separate-test-only-capability-key-more-than-32-bytes"
 
 
-def setup(tmp_path: Path, *, max_actions: int = 2):
+def setup(
+    tmp_path: Path,
+    *,
+    max_actions: int = 2,
+    temporal_rules: tuple[ForbiddenSequence, ...] = (),
+):
     now = datetime.now(timezone.utc)
     verifier = ContractVerifier({"key-1": KEY}, "policy-v1")
     contract = TaskContract(
@@ -65,7 +70,7 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
     contracts = SqliteContractRepository(tmp_path / "contracts.sqlite3", verifier)
     contracts.initialize()
     contracts.save(envelope)
-    budget = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier)
+    budget = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier, temporal_rules)
     budget.initialize()
     audit = AuditLedger(tmp_path / "audit.sqlite3")
     audit.initialize()
@@ -330,3 +335,39 @@ def test_descriptor_drift_stops_dispatch_before_budget_or_effect(tmp_path: Path)
     assert budget.used(request.task_id) == 0
     assert not (tmp_path / "internal.txt").exists()
     assert recorded_kinds(tmp_path) == ["error"]
+
+
+def test_gateway_enforces_history_rule_before_second_effect(tmp_path: Path) -> None:
+    rule = ForbiddenSequence(prior_action="report.write", next_action="report.write")
+    gateway, first, budget = setup(tmp_path, temporal_rules=(rule,))
+    assert gateway.execute(first).decision.allowed
+    (tmp_path / "internal.txt").write_bytes(b"sentinel")
+    envelope = gateway._contracts.load_verified(first.task_id, "tenant-a")
+    artifact = gateway._artifacts.get(first.artifact_id)
+    action = OutboundAction(
+        tenant_id="tenant-a",
+        user_id="user-a",
+        agent_id="agent-a",
+        action="report.write",
+        resource="report:internal",
+        destination="report:internal",
+    )
+    second_id = uuid4()
+    second_capability = TrustedCapabilityIssuer(
+        "cap-key-1", CAPABILITY_KEY, gateway._contract_verifier, "gateway-local"
+    ).issue_outbound(envelope, action, artifact, first.payload, gateway._destinations, second_id)
+    second = first.model_copy(update={"invocation_id": second_id, "capability": second_capability})
+    result = gateway.execute(second)
+    assert result.decision.reason is DecisionReason.FORBIDDEN_SEQUENCE
+    assert budget.used(first.task_id) == 1
+    assert (tmp_path / "internal.txt").read_bytes() == b"sentinel"
+    assert recorded_kinds(tmp_path) == [
+        "decision",
+        "execution_started",
+        "outcome",
+        "decision",
+        "decision",
+    ]
+    assert SqliteExecutionGraph(tmp_path / "graph.sqlite3").recent_outcomes(
+        "tenant-a", first.task_id
+    ) == ["denied", "allowed"]

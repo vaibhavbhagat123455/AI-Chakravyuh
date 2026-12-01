@@ -4,7 +4,7 @@ AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using 
 
 ## Current implementation
 
-The local core includes signed task contracts, strict action and destination scope, task-scoped data labels, request-bound capabilities, durable action budgets and revocation, a task execution graph, and a hash-chained audit ledger. A synthetic gateway checks these controls before a fixed file adapter runs. It records decisions, execution starts, outcomes and errors. An operator-only incident service detects denial bursts and revokes future reservations.
+The local core includes signed task contracts, strict action and destination scope, task-scoped data labels, request-bound capabilities, durable action budgets and revocation, a task execution graph, and a hash-chained audit ledger. A synthetic gateway checks these controls before a fixed file adapter runs. It records decisions, execution starts, outcomes and errors. A history rule can block an action after a prior matching reservation in the same task, with the check and reservation in one SQLite transaction. An operator-only incident service detects denial bursts and revokes future reservations.
 
 The tool trust layer uses Ed25519-signed approvals for an exact tool descriptor, server identity, active release and validity window. The gateway verifies its registered adapter descriptor before dispatch. The local demonstration creates ephemeral approvals in the trusted process; it does not yet provide a separate operator approval service, server binary attestation, or a general external MCP client.
 

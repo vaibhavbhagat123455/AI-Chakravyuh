@@ -58,6 +58,7 @@ class DecisionReason(str, Enum):
     UNKNOWN_PROVENANCE = "unknown_provenance"
     DESTINATION_CLEARANCE_EXCEEDED = "destination_clearance_exceeded"
     UNTRUSTED_INPUT = "untrusted_input"
+    FORBIDDEN_SEQUENCE = "forbidden_sequence"
 
 
 class Decision(StrictModel):

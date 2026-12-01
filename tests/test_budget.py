@@ -10,6 +10,7 @@ from ai_chakravyuh.budget import (
     ActionBudgetStore,
     BudgetExhaustedError,
     DuplicateInvocationError,
+    ForbiddenSequence,
     RevokedInvocationError,
     RevokedTaskError,
 )
@@ -22,7 +23,7 @@ NOW = datetime(2026, 12, 1, 12, tzinfo=timezone.utc)
 KEY = b"test-only-secret-key-with-more-than-32-bytes"
 
 
-def setup(tmp_path: Path, limit: int = 3):
+def setup(tmp_path: Path, limit: int = 3, rules: tuple[ForbiddenSequence, ...] = ()):
     contract = TaskContract(
         task_id=uuid4(),
         tenant_id="tenant-a",
@@ -45,7 +46,7 @@ def setup(tmp_path: Path, limit: int = 3):
     )
     envelope = TrustedContractSigner("key-1", KEY).sign(contract)
     verifier = ContractVerifier({"key-1": KEY}, "policy-v1")
-    store = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier)
+    store = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier, rules)
     store.initialize()
     action = OutboundAction(
         tenant_id="tenant-a",
@@ -166,4 +167,44 @@ def test_one_revoked_invocation_does_not_block_other_invocations(tmp_path: Path)
         envelope, action, artifact, payload, destinations, uuid4(), now=NOW
     )
     assert allowed.allowed
+    assert store.used(envelope.contract.task_id) == 1
+
+
+def test_forbidden_sequence_is_checked_with_reservation_and_survives_restart(
+    tmp_path: Path,
+) -> None:
+    rule = ForbiddenSequence(
+        prior_action="report.write",
+        prior_destination="report:internal",
+        next_action="report.write",
+        next_destination="report:internal",
+    )
+    store, envelope, action, artifact, payload, destinations = setup(tmp_path, rules=(rule,))
+    assert store.reserve_outbound(
+        envelope, action, artifact, payload, destinations, uuid4(), now=NOW
+    ).allowed
+    restarted = ActionBudgetStore(
+        tmp_path / "budget.sqlite3", ContractVerifier({"key-1": KEY}, "policy-v1"), (rule,)
+    )
+    denied = restarted.reserve_outbound(
+        envelope, action, artifact, payload, destinations, uuid4(), now=NOW
+    )
+    assert denied.reason is DecisionReason.FORBIDDEN_SEQUENCE
+    assert restarted.used(envelope.contract.task_id) == 1
+
+
+def test_concurrent_forbidden_sequence_allows_only_first_reservation(tmp_path: Path) -> None:
+    rule = ForbiddenSequence(prior_action="report.write", next_action="report.write")
+    store, envelope, action, artifact, payload, destinations = setup(
+        tmp_path, limit=20, rules=(rule,)
+    )
+
+    def attempt(_: int) -> bool:
+        return store.reserve_outbound(
+            envelope, action, artifact, payload, destinations, uuid4(), now=NOW
+        ).allowed
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(attempt, range(8)))
+    assert results.count(True) == 1
     assert store.used(envelope.contract.task_id) == 1

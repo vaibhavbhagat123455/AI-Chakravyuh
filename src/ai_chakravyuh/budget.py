@@ -6,7 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID
 
-from ai_chakravyuh.authorization import Decision
+from ai_chakravyuh.authorization import Decision, DecisionReason
+from ai_chakravyuh.contracts import ActionName, OpaqueId, StrictModel
 from ai_chakravyuh.flow import DestinationRegistry, OutboundAction, evaluate_outbound_action
 from ai_chakravyuh.provenance import LabeledArtifact
 from ai_chakravyuh.signing import ContractVerifier, SignedTaskContract
@@ -28,14 +29,34 @@ class RevokedInvocationError(Exception):
     pass
 
 
+class ForbiddenSequence(StrictModel):
+    """After a matching reserved action, deny a matching next action in this task."""
+
+    prior_action: ActionName
+    prior_resource: OpaqueId | None = None
+    prior_destination: OpaqueId | None = None
+    next_action: ActionName
+    next_resource: OpaqueId | None = None
+    next_destination: OpaqueId | None = None
+
+
 class ActionBudgetStore:
     """Single-node ledger. The trusted gateway calls this after every policy gate allows."""
 
-    def __init__(self, path: Path, verifier: ContractVerifier) -> None:
+    def __init__(
+        self,
+        path: Path,
+        verifier: ContractVerifier,
+        temporal_rules: tuple[ForbiddenSequence, ...] = (),
+    ) -> None:
         if not path.parent.is_dir():
             raise ValueError("database parent directory must already exist")
         self._path = path
         self._verifier = verifier
+        self._temporal_rules = tuple(
+            ForbiddenSequence.model_validate(rule.model_dump(mode="python", warnings="error"))
+            for rule in temporal_rules
+        )
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self._path, timeout=5, isolation_level=None)
@@ -75,6 +96,24 @@ class ActionBudgetStore:
                         PRIMARY KEY (task_id, invocation_id)
                     )
                     """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS reserved_action_facts (
+                        task_id TEXT NOT NULL,
+                        invocation_id TEXT NOT NULL,
+                        action TEXT NOT NULL,
+                        resource TEXT NOT NULL,
+                        destination TEXT NOT NULL,
+                        PRIMARY KEY (task_id, invocation_id),
+                        FOREIGN KEY (task_id, invocation_id)
+                            REFERENCES action_reservations (task_id, invocation_id)
+                    )
+                    """
+                )
+                connection.execute(
+                    "CREATE INDEX IF NOT EXISTS reserved_action_facts_lookup "
+                    "ON reserved_action_facts (task_id, action, resource, destination)"
                 )
                 connection.commit()
             except Exception:
@@ -129,6 +168,37 @@ class ActionBudgetStore:
                 ).fetchone()
                 if existing is not None:
                     raise DuplicateInvocationError("invocation was already reserved")
+                for rule in self._temporal_rules:
+                    if rule.next_action != action.action:
+                        continue
+                    if rule.next_resource is not None and rule.next_resource != action.resource:
+                        continue
+                    if (
+                        rule.next_destination is not None
+                        and rule.next_destination != action.destination
+                    ):
+                        continue
+                    prior = connection.execute(
+                        "SELECT 1 FROM reserved_action_facts WHERE task_id = ? AND action = ? "
+                        "AND (? IS NULL OR resource = ?) "
+                        "AND (? IS NULL OR destination = ?) LIMIT 1",
+                        (
+                            str(contract.task_id),
+                            rule.prior_action,
+                            rule.prior_resource,
+                            rule.prior_resource,
+                            rule.prior_destination,
+                            rule.prior_destination,
+                        ),
+                    ).fetchone()
+                    if prior is not None:
+                        connection.rollback()
+                        return Decision(
+                            allowed=False,
+                            reason=DecisionReason.FORBIDDEN_SEQUENCE,
+                            task_id=contract.task_id,
+                            request_digest=decision.request_digest,
+                        )
                 used = connection.execute(
                     "SELECT COUNT(*) FROM action_reservations WHERE task_id = ?",
                     (str(contract.task_id),),
@@ -143,6 +213,18 @@ class ActionBudgetStore:
                         str(invocation_id),
                         decision.request_digest,
                         checked_at.isoformat(),
+                    ),
+                )
+                connection.execute(
+                    "INSERT INTO reserved_action_facts "
+                    "(task_id, invocation_id, action, resource, destination) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (
+                        str(contract.task_id),
+                        str(invocation_id),
+                        action.action,
+                        action.resource,
+                        action.destination,
                     ),
                 )
                 connection.commit()

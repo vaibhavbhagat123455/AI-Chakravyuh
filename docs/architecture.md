@@ -56,7 +56,9 @@ The local budget database also stores task and individual invocation revocations
 
 ## Module 3: temporal execution graph
 
-A local SQLite graph records task, agent, invocation, artifact, resource and destination nodes with `authorizes`, `invokes`, `read_by`, `targets`, `routes_to`, `precedes` and `derives` edges. Every node and edge is keyed by tenant and task. Recursive CTE queries can ask whether a data source reaches a destination or whether one action preceded another. Action decisions are also stored in sequence for history-aware rules. The synthetic gateway records its decision in the graph before an adapter effect and fails closed if that write fails. It does not yet run a graph-based preflight rule or atomically couple graph writes to budget reservations.
+A local SQLite graph records task, agent, invocation, artifact, resource and destination nodes with `authorizes`, `invokes`, `read_by`, `targets`, `routes_to`, `precedes` and `derives` edges. Every node and edge is keyed by tenant and task. Recursive CTE queries can ask whether a data source reaches a destination or whether one action preceded another. Action decisions are also stored in sequence. The synthetic gateway records its decision in the graph before an adapter effect and fails closed if that write fails.
+
+The first history-aware preflight rule forbids a configured action after an earlier matching action within the same task. It can match exact action, resource and destination IDs. This check and insertion of the new action fact occur in the budget database under one `BEGIN IMMEDIATE` transaction, so concurrent requests cannot both pass a rule that permits only the first action. A prior reservation counts even if its adapter later failed, conservatively blocking a sequence whose side effect is uncertain. The graph remains a separate explanatory record; its write is not atomic with the reservation. More expressive graph queries and a unified transaction model remain future work.
 
 ## Audit integrity
 
@@ -90,6 +92,9 @@ An operator can sign a manifest for one server ID, tool name, release ID, comple
 - [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
 - [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
 - [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
+- [SQLite transaction isolation](https://www.sqlite.org/isolation.html)
+- [SQLite WAL limitations across attached databases](https://www.sqlite.org/wal.html)
+- [OWASP agent tool chain monitoring](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/)
 - [AgentDojo evaluation methodology and original dataset](https://arxiv.org/abs/2406.13352)
 - [OWASP excessive-agency circuit-breaker guidance](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)
 - [OWASP agentic supply chain guidance](https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/)
