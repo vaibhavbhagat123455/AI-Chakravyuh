@@ -8,6 +8,8 @@ The local core includes signed task contracts, strict action and destination sco
 
 The tool trust layer uses Ed25519-signed approvals for an exact tool descriptor, server identity, active release and validity window. The gateway verifies its registered adapter descriptor before dispatch. The local demonstration creates ephemeral approvals in the trusted process; it does not yet provide a separate operator approval service, server binary attestation, or a general external MCP client.
 
+An offline Z3 check can search signed grants and destination rules for counterexamples to operator-defined forbidden routes. It proves only that finite policy abstraction and is not yet a mandatory startup gate.
+
 The repository also includes a redacted local results dashboard and an eight-case synthetic policy comparison. These show observed behavior of the current demo. They do not establish resistance to real prompt injection or production readiness.
 
 **Current boundary:** Only calls routed through this gateway are checked. Codex, Kimi, Antigravity, and ChatGPT Desktop may have their own terminal, browser, file and MCP tools that bypass it. There are no authenticated desktop or approver sessions, secure hostile-code sandbox, credential broker, real account adapters, or host-level containment yet. Do not use this prototype to protect real credentials or private data.

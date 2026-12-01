@@ -78,6 +78,10 @@ The first detector counts distinct denied invocations for one task within a five
 
 An operator can sign a manifest for one server ID, tool name, release ID, complete MCP tool descriptor hash, and bounded approval window using Ed25519. The runtime verifier checks the signature against configured public keys, requires the configured active release, and hashes every advertised descriptor field, including descriptions, schemas and annotations. It rejects metadata drift, replay of a superseded release, expired approvals and revoked signing keys. The synthetic gateway now verifies its operator-registered adapter descriptor before any budget reservation or tool effect. A failed check is audited and dispatch stops. The demo creates ephemeral approvals in its own trusted process; real approvals need a separate operator process and durable, reviewed manifests. Descriptor pinning does not attest the server binary, remote endpoint, runtime behavior, or safe content in tool responses. Those require separate execution isolation, transport identity and ongoing runtime checks.
 
+## Module 5: finite policy proof
+
+The first offline verifier uses Z3 to search for a counterexample to each operator-defined forbidden route. A route specifies an exact action, resource and destination plus an optional minimum data classification and integrity label. The solver models the signed contract grants and the versioned destination clearance/trust rules. A satisfiable result returns concrete classification and integrity values that would make the route possible; an unsatisfiable result proves this invariant for this finite abstraction. Solver unknown or a policy-version mismatch is an error, never a proof. This check does not formally verify Python code, temporal behavior, external tools or desktop isolation, and it is not yet required at contract issuance or gateway startup.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -101,3 +105,4 @@ An operator can sign a manifest for one server ID, tool name, release ID, comple
 - [MCP specification security and trust guidance](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2025-06-18/index.mdx)
 - [ChatGPT desktop local MCP configuration](https://learn.chatgpt.com/docs/extend/mcp)
 - [ChatGPT web custom MCP plan and transport limits](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+- [Z3 official Python guide](https://github.com/microsoft/z3guide/blob/main/website/docs-programming/02%20-%20Z3%20Python/01%20-%20Introduction.md)
