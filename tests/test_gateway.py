@@ -6,9 +6,10 @@ import pytest
 from pydantic import ValidationError
 
 from ai_chakravyuh.authorization import DecisionReason
-from ai_chakravyuh.budget import ActionBudgetStore, BudgetExhaustedError, DuplicateInvocationError
+from ai_chakravyuh.budget import ActionBudgetStore, DuplicateInvocationError
+from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
-from ai_chakravyuh.flow import DestinationRegistry, DestinationRule
+from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.gateway import (
     AgentToolRequest,
     ExecutionGateway,
@@ -21,6 +22,7 @@ from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
 
 KEY = b"test-only-secret-key-with-more-than-32-bytes"
+CAPABILITY_KEY = b"separate-test-only-capability-key-more-than-32-bytes"
 
 
 def setup(tmp_path: Path, *, max_actions: int = 2):
@@ -78,6 +80,18 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
             ),
         ),
     )
+    action = OutboundAction(
+        tenant_id="tenant-a",
+        user_id="user-a",
+        agent_id="agent-a",
+        action="report.write",
+        resource="report:internal",
+        destination="report:internal",
+    )
+    invocation_id = uuid4()
+    capability = TrustedCapabilityIssuer(
+        "cap-key-1", CAPABILITY_KEY, verifier, "gateway-local"
+    ).issue_outbound(envelope, action, artifact, payload, destinations, invocation_id)
     gateway = ExecutionGateway(
         tenant_id="tenant-a",
         user_id="user-a",
@@ -86,6 +100,10 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
         artifacts=artifacts,
         destinations=destinations,
         budget=budget,
+        contract_verifier=verifier,
+        capability_verifier=CapabilityVerifier(
+            {"cap-key-1": CAPABILITY_KEY}, "gateway-local", "policy-v1"
+        ),
         adapters={
             ("report.write", "report:internal", "report:internal"): SyntheticReportAdapter(
                 tmp_path / "internal.txt"
@@ -97,8 +115,9 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
     )
     request = AgentToolRequest(
         task_id=contract.task_id,
-        invocation_id=uuid4(),
+        invocation_id=invocation_id,
         artifact_id=artifact.artifact_id,
+        capability=capability,
         action="report.write",
         resource="report:internal",
         destination="report:internal",
@@ -153,9 +172,19 @@ def test_budget_limit_and_duplicate_invocation_prevent_reexecution(tmp_path: Pat
     gateway.execute(request)
     with pytest.raises(DuplicateInvocationError):
         gateway.execute(request)
-    with pytest.raises(BudgetExhaustedError):
+    with pytest.raises(CapabilityError, match="does not match"):
         gateway.execute(request.model_copy(update={"invocation_id": uuid4()}))
     assert budget.used(request.task_id) == 1
+
+
+def test_wrong_capability_audience_or_tampering_blocks_execution(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    bad_claims = request.capability.claims.model_copy(update={"audience": "other-gateway"})
+    forged = request.capability.model_copy(update={"claims": bad_claims})
+    with pytest.raises(CapabilityError, match="signature"):
+        gateway.execute(request.model_copy(update={"capability": forged}))
+    assert budget.used(request.task_id) == 0
+    assert not (tmp_path / "internal.txt").exists()
 
 
 def test_agent_request_cannot_supply_identity_or_label(tmp_path: Path) -> None:

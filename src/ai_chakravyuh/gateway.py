@@ -9,9 +9,11 @@ from pydantic import Field
 
 from ai_chakravyuh.authorization import Decision
 from ai_chakravyuh.budget import ActionBudgetStore
+from ai_chakravyuh.capability import CapabilityVerifier, SignedCapability
 from ai_chakravyuh.contracts import ActionName, Identifier, OpaqueId, StrictModel
-from ai_chakravyuh.flow import DestinationRegistry, OutboundAction
+from ai_chakravyuh.flow import DestinationRegistry, OutboundAction, evaluate_outbound_action
 from ai_chakravyuh.provenance import LabeledArtifact
+from ai_chakravyuh.signing import ContractVerifier
 from ai_chakravyuh.storage import SqliteContractRepository
 
 
@@ -29,6 +31,7 @@ class AgentToolRequest(StrictModel):
     task_id: UUID
     invocation_id: UUID
     artifact_id: UUID
+    capability: SignedCapability
     action: ActionName
     resource: OpaqueId
     destination: OpaqueId
@@ -88,6 +91,8 @@ class ExecutionGateway:
         artifacts: TrustedArtifactRegistry,
         destinations: DestinationRegistry,
         budget: ActionBudgetStore,
+        contract_verifier: ContractVerifier,
+        capability_verifier: CapabilityVerifier,
         adapters: Mapping[tuple[str, str, str], ToolAdapter],
     ) -> None:
         self._tenant_id = tenant_id
@@ -97,6 +102,8 @@ class ExecutionGateway:
         self._artifacts = artifacts
         self._destinations = destinations
         self._budget = budget
+        self._contract_verifier = contract_verifier
+        self._capability_verifier = capability_verifier
         self._adapters = dict(adapters)
 
     def execute(self, request: AgentToolRequest) -> GatewayResult:
@@ -121,6 +128,24 @@ class ExecutionGateway:
             action=request.action,
             resource=request.resource,
             destination=request.destination,
+        )
+        scope = evaluate_outbound_action(
+            envelope,
+            action,
+            artifact,
+            request.payload,
+            self._contract_verifier,
+            self._destinations,
+        )
+        if not scope.allowed:
+            return GatewayResult(decision=scope)
+        self._capability_verifier.verify_outbound(
+            request.capability,
+            action,
+            artifact,
+            scope.request_digest,
+            request.invocation_id,
+            request.task_id,
         )
         decision = self._budget.reserve_outbound(
             envelope,

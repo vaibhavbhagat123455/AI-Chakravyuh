@@ -12,6 +12,8 @@ A local SQLite action ledger now reserves a slot against the signed action budge
 
 A first synthetic execution gateway now loads the signed task and registered artifact from trusted state, normalizes the agent request, checks policy and budget, and writes through a fixed report adapter. It demonstrates real allowed and denied file effects locally. Desktop MCP connectivity, authenticated sessions, durable outcome receipts, and real resource adapters remain future work.
 
+The synthetic gateway also requires a short-lived, one-invocation capability signed by a separate trusted issuer. The token binds the gateway audience, task, principals, exact action and target, artifact, policy version, and request digest. Reusing its invocation ID is denied by the durable budget ledger.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
