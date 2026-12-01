@@ -6,7 +6,13 @@ from uuid import uuid4
 import pytest
 
 from ai_chakravyuh.authorization import DecisionReason
-from ai_chakravyuh.budget import ActionBudgetStore, BudgetExhaustedError, DuplicateInvocationError
+from ai_chakravyuh.budget import (
+    ActionBudgetStore,
+    BudgetExhaustedError,
+    DuplicateInvocationError,
+    RevokedInvocationError,
+    RevokedTaskError,
+)
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.provenance import Integrity, bind_source
@@ -133,3 +139,31 @@ def test_concurrent_reservations_never_exceed_signed_limit(tmp_path: Path) -> No
         results = list(pool.map(attempt, range(12)))
     assert results.count(True) == 3
     assert store.used(envelope.contract.task_id) == 3
+
+
+def test_task_revocation_is_durable_and_blocks_new_reservations(tmp_path: Path) -> None:
+    store, envelope, action, artifact, payload, destinations = setup(tmp_path)
+    store.revoke_task(envelope.contract.task_id, now=NOW)
+    restarted = ActionBudgetStore(
+        tmp_path / "budget.sqlite3", ContractVerifier({"key-1": KEY}, "policy-v1")
+    )
+    with pytest.raises(RevokedTaskError):
+        restarted.reserve_outbound(
+            envelope, action, artifact, payload, destinations, uuid4(), now=NOW
+        )
+    assert restarted.used(envelope.contract.task_id) == 0
+
+
+def test_one_revoked_invocation_does_not_block_other_invocations(tmp_path: Path) -> None:
+    store, envelope, action, artifact, payload, destinations = setup(tmp_path)
+    blocked_id = uuid4()
+    store.revoke_invocation(envelope.contract.task_id, blocked_id, now=NOW)
+    with pytest.raises(RevokedInvocationError):
+        store.reserve_outbound(
+            envelope, action, artifact, payload, destinations, blocked_id, now=NOW
+        )
+    allowed = store.reserve_outbound(
+        envelope, action, artifact, payload, destinations, uuid4(), now=NOW
+    )
+    assert allowed.allowed
+    assert store.used(envelope.contract.task_id) == 1

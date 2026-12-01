@@ -14,6 +14,8 @@ A first synthetic execution gateway now loads the signed task and registered art
 
 The synthetic gateway also requires a short-lived, one-invocation capability signed by a separate trusted issuer. The token binds the gateway audience, task, principals, exact action and target, artifact, policy version, and request digest. Reusing its invocation ID is denied by the durable budget ledger.
 
+The local state store now supports durable task and single-invocation revocation. A new reservation checks revocation in the same transaction as its budget update. This stops future synthetic actions after revocation, but does not cancel an adapter call that has already started.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.

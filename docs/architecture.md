@@ -42,7 +42,11 @@ This gateway is a library prototype inside one process. The artifact registry is
 
 ## Request-bound capabilities
 
-A trusted issuer may mint a short-lived capability only after the same signed contract and data-flow checks allow the exact request. The capability has an explicit gateway audience and binds one invocation ID, task, tenant, user, agent, operation, resource, destination, artifact, request digest and policy version. A separate HMAC key and domain prefix prevent substitution for a task contract signature. The gateway verifies the token before budget reservation and execution; a changed request, wrong audience, expired token, bad signature or repeated invocation fails closed. Identity authentication at issuance, durable revocation and in-flight cancellation remain to be implemented.
+A trusted issuer may mint a short-lived capability only after the same signed contract and data-flow checks allow the exact request. The capability has an explicit gateway audience and binds one invocation ID, task, tenant, user, agent, operation, resource, destination, artifact, request digest and policy version. A separate HMAC key and domain prefix prevent substitution for a task contract signature. The gateway verifies the token before budget reservation and execution; a changed request, wrong audience, expired token, bad signature or repeated invocation fails closed. Identity authentication at issuance and in-flight cancellation remain to be implemented.
+
+## Revocation
+
+The local budget database also stores task and individual invocation revocations. A reservation checks both tables while holding the same `BEGIN IMMEDIATE` write transaction used to count and insert reservations. Thus a completed revocation is ordered before subsequent reservations on this single node. The operator-only revocation methods must remain outside agent-facing tools. A reservation that committed before revocation may already be executing; this mechanism cannot undo that side effect or cancel an in-flight adapter call.
 
 ## References
 
@@ -55,3 +59,4 @@ A trusted issuer may mint a short-lived capability only after the same signed co
 - [SQLite transaction semantics](https://www.sqlite.org/lang_transaction.html)
 - [Python SQLite transaction control](https://docs.python.org/3/library/sqlite3.html#transaction-control)
 - [RFC 8725 JWT audience and cross-token confusion guidance](https://datatracker.ietf.org/doc/html/rfc8725)
+- [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)

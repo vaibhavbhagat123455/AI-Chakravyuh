@@ -20,6 +20,14 @@ class DuplicateInvocationError(Exception):
     pass
 
 
+class RevokedTaskError(Exception):
+    pass
+
+
+class RevokedInvocationError(Exception):
+    pass
+
+
 class ActionBudgetStore:
     """Single-node ledger. The trusted gateway calls this after every policy gate allows."""
 
@@ -46,6 +54,24 @@ class ActionBudgetStore:
                         invocation_id TEXT NOT NULL,
                         request_digest TEXT NOT NULL,
                         reserved_at TEXT NOT NULL,
+                        PRIMARY KEY (task_id, invocation_id)
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS task_revocations (
+                        task_id TEXT PRIMARY KEY,
+                        revoked_at TEXT NOT NULL
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS invocation_revocations (
+                        task_id TEXT NOT NULL,
+                        invocation_id TEXT NOT NULL,
+                        revoked_at TEXT NOT NULL,
                         PRIMARY KEY (task_id, invocation_id)
                     )
                     """
@@ -85,6 +111,18 @@ class ActionBudgetStore:
                     connection.rollback()
                     return decision
                 contract = self._verifier.verify(envelope, now=checked_at)
+                revoked_task = connection.execute(
+                    "SELECT 1 FROM task_revocations WHERE task_id = ?",
+                    (str(contract.task_id),),
+                ).fetchone()
+                if revoked_task is not None:
+                    raise RevokedTaskError("task was revoked")
+                revoked_invocation = connection.execute(
+                    "SELECT 1 FROM invocation_revocations WHERE task_id = ? AND invocation_id = ?",
+                    (str(contract.task_id), str(invocation_id)),
+                ).fetchone()
+                if revoked_invocation is not None:
+                    raise RevokedInvocationError("invocation was revoked")
                 existing = connection.execute(
                     "SELECT 1 FROM action_reservations WHERE task_id = ? AND invocation_id = ?",
                     (str(contract.task_id), str(invocation_id)),
@@ -109,6 +147,43 @@ class ActionBudgetStore:
                 )
                 connection.commit()
                 return decision
+            except Exception:
+                connection.rollback()
+                raise
+
+    def revoke_task(self, task_id: UUID, *, now: datetime | None = None) -> None:
+        """Operator-only operation; the agent-facing gateway must not expose this."""
+
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    "INSERT OR IGNORE INTO task_revocations (task_id, revoked_at) VALUES (?, ?)",
+                    (str(task_id), (now or datetime.now(timezone.utc)).isoformat()),
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+
+    def revoke_invocation(
+        self, task_id: UUID, invocation_id: UUID, *, now: datetime | None = None
+    ) -> None:
+        """Block one token's invocation ID before it reserves a slot."""
+
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    "INSERT OR IGNORE INTO invocation_revocations "
+                    "(task_id, invocation_id, revoked_at) VALUES (?, ?, ?)",
+                    (
+                        str(task_id),
+                        str(invocation_id),
+                        (now or datetime.now(timezone.utc)).isoformat(),
+                    ),
+                )
+                connection.commit()
             except Exception:
                 connection.rollback()
                 raise
