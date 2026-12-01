@@ -50,7 +50,9 @@ The local budget database also stores task and individual invocation revocations
 
 ## Audit integrity
 
-The local audit ledger appends structured decision/outcome/error metadata with a monotonically increasing sequence, previous hash and SHA-256 event hash. It stores request digests rather than raw payloads. Verification detects modified entries and broken links. A separate HMAC key signs checkpoints of the sequence and head hash; keeping a checkpoint outside the audit database makes truncation or wholesale chain replacement detectable against that checkpoint. A hash chain by itself cannot prove that the first or last record was not removed. The operator must protect and independently retain checkpoint copies. Gateway event integration and external checkpoint storage are still pending.
+The local audit ledger appends structured decision/execution-start/outcome/error metadata with a monotonically increasing sequence, previous hash and SHA-256 event hash. It stores request digests rather than raw payloads. Verification detects modified entries and broken links. A separate HMAC key signs checkpoints of the sequence and head hash; keeping a checkpoint outside the audit database makes truncation or wholesale chain replacement detectable against that checkpoint. A hash chain by itself cannot prove that the first or last record was not removed. The operator must protect and independently retain checkpoint copies. External checkpoint storage is still pending.
+
+The synthetic gateway records a decision before budget reservation and any tool effect. It records execution start after reservation but before adapter entry, followed by an outcome or error. If the decision or execution-start audit write fails, the adapter is not called. An absent outcome after a start event means the result is uncertain and needs reconciliation; a failed outcome write cannot undo an already completed external effect.
 
 ## References
 

@@ -1,15 +1,25 @@
 """Minimal trusted execution path for registered synthetic tools."""
 
+import hashlib
+import json
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
 from pydantic import Field
 
+from ai_chakravyuh.audit import AuditEvent, AuditLedger
 from ai_chakravyuh.authorization import Decision
-from ai_chakravyuh.budget import ActionBudgetStore
-from ai_chakravyuh.capability import CapabilityVerifier, SignedCapability
+from ai_chakravyuh.budget import (
+    ActionBudgetStore,
+    BudgetExhaustedError,
+    DuplicateInvocationError,
+    RevokedInvocationError,
+    RevokedTaskError,
+)
+from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, SignedCapability
 from ai_chakravyuh.contracts import ActionName, Identifier, OpaqueId, StrictModel
 from ai_chakravyuh.flow import DestinationRegistry, OutboundAction, evaluate_outbound_action
 from ai_chakravyuh.provenance import LabeledArtifact
@@ -93,6 +103,7 @@ class ExecutionGateway:
         budget: ActionBudgetStore,
         contract_verifier: ContractVerifier,
         capability_verifier: CapabilityVerifier,
+        audit: AuditLedger,
         adapters: Mapping[tuple[str, str, str], ToolAdapter],
     ) -> None:
         self._tenant_id = tenant_id
@@ -104,7 +115,38 @@ class ExecutionGateway:
         self._budget = budget
         self._contract_verifier = contract_verifier
         self._capability_verifier = capability_verifier
+        self._audit = audit
         self._adapters = dict(adapters)
+
+    def _record(self, request: AgentToolRequest, kind: str, reason: str, digest: str) -> None:
+        self._audit.append(
+            AuditEvent(
+                task_id=request.task_id,
+                invocation_id=request.invocation_id,
+                occurred_at=datetime.now(timezone.utc),
+                kind=kind,
+                reason=reason,
+                request_digest=digest,
+                policy_version=self._destinations.policy_version,
+            )
+        )
+
+    @staticmethod
+    def _fallback_digest(request: AgentToolRequest) -> str:
+        raw = json.dumps(
+            {
+                "task_id": str(request.task_id),
+                "invocation_id": str(request.invocation_id),
+                "artifact_id": str(request.artifact_id),
+                "action": request.action,
+                "resource": request.resource,
+                "destination": request.destination,
+                "payload_sha256": hashlib.sha256(request.payload).hexdigest(),
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        return hashlib.sha256(raw).hexdigest()
 
     def execute(self, request: AgentToolRequest) -> GatewayResult:
         """A denied or unsupported request never reaches a registered adapter."""
@@ -112,14 +154,22 @@ class ExecutionGateway:
         request = AgentToolRequest.model_validate(
             request.model_dump(mode="python", warnings="error")
         )
-        envelope = self._contracts.load_verified(request.task_id, self._tenant_id)
+        fallback_digest = self._fallback_digest(request)
+        try:
+            envelope = self._contracts.load_verified(request.task_id, self._tenant_id)
+        except Exception:
+            self._record(request, "error", "contract_invalid", fallback_digest)
+            raise
         if envelope is None:
+            self._record(request, "error", "task_not_found", fallback_digest)
             raise GatewayRequestError("task does not exist for this tenant")
         artifact = self._artifacts.get(request.artifact_id)
         if artifact is None:
+            self._record(request, "error", "artifact_not_registered", fallback_digest)
             raise GatewayRequestError("artifact is not registered")
         adapter = self._adapters.get((request.action, request.resource, request.destination))
         if adapter is None:
+            self._record(request, "error", "tool_not_registered", fallback_digest)
             raise GatewayRequestError("tool action is not registered")
         action = OutboundAction(
             tenant_id=self._tenant_id,
@@ -137,24 +187,47 @@ class ExecutionGateway:
             self._contract_verifier,
             self._destinations,
         )
+        self._record(request, "decision", scope.reason.value, scope.request_digest)
         if not scope.allowed:
             return GatewayResult(decision=scope)
-        self._capability_verifier.verify_outbound(
-            request.capability,
-            action,
-            artifact,
-            scope.request_digest,
-            request.invocation_id,
-            request.task_id,
-        )
-        decision = self._budget.reserve_outbound(
-            envelope,
-            action,
-            artifact,
-            request.payload,
-            self._destinations,
-            request.invocation_id,
-        )
+        try:
+            self._capability_verifier.verify_outbound(
+                request.capability,
+                action,
+                artifact,
+                scope.request_digest,
+                request.invocation_id,
+                request.task_id,
+            )
+        except CapabilityError:
+            self._record(request, "error", "capability_rejected", scope.request_digest)
+            raise
+        try:
+            decision = self._budget.reserve_outbound(
+                envelope,
+                action,
+                artifact,
+                request.payload,
+                self._destinations,
+                request.invocation_id,
+            )
+        except (BudgetExhaustedError, DuplicateInvocationError) as exc:
+            self._record(request, "error", type(exc).__name__.lower(), scope.request_digest)
+            raise
+        except (RevokedTaskError, RevokedInvocationError) as exc:
+            self._record(request, "error", type(exc).__name__.lower(), scope.request_digest)
+            raise
+        except Exception:
+            self._record(request, "error", "reservation_failed", scope.request_digest)
+            raise
         if not decision.allowed:
+            self._record(request, "decision", decision.reason.value, decision.request_digest)
             return GatewayResult(decision=decision)
-        return GatewayResult(decision=decision, receipt=adapter.execute(request.payload))
+        self._record(request, "execution_started", "reserved", decision.request_digest)
+        try:
+            receipt = adapter.execute(request.payload)
+        except Exception:
+            self._record(request, "error", "adapter_failed", decision.request_digest)
+            raise
+        self._record(request, "outcome", "executed", decision.request_digest)
+        return GatewayResult(decision=decision, receipt=receipt)

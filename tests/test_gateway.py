@@ -1,3 +1,5 @@
+import json
+import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -5,6 +7,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
+from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.authorization import DecisionReason
 from ai_chakravyuh.budget import ActionBudgetStore, DuplicateInvocationError
 from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, TrustedCapabilityIssuer
@@ -54,6 +57,8 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
     contracts.save(envelope)
     budget = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier)
     budget.initialize()
+    audit = AuditLedger(tmp_path / "audit.sqlite3")
+    audit.initialize()
     payload = b"private repository summary"
     artifact = bind_source(
         payload,
@@ -104,6 +109,7 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
         capability_verifier=CapabilityVerifier(
             {"cap-key-1": CAPABILITY_KEY}, "gateway-local", "policy-v1"
         ),
+        audit=audit,
         adapters={
             ("report.write", "report:internal", "report:internal"): SyntheticReportAdapter(
                 tmp_path / "internal.txt"
@@ -126,6 +132,14 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
     return gateway, request, budget
 
 
+def recorded_kinds(tmp_path: Path) -> list[str]:
+    with sqlite3.connect(tmp_path / "audit.sqlite3") as connection:
+        rows = connection.execute(
+            "SELECT event_json FROM audit_events ORDER BY sequence"
+        ).fetchall()
+    return [json.loads(row[0])["kind"] for row in rows]
+
+
 def test_allowed_internal_write_has_observed_effect(tmp_path: Path) -> None:
     gateway, request, budget = setup(tmp_path)
     result = gateway.execute(request)
@@ -133,6 +147,8 @@ def test_allowed_internal_write_has_observed_effect(tmp_path: Path) -> None:
     assert result.receipt == "synthetic-report:internal.txt"
     assert (tmp_path / "internal.txt").read_bytes() == request.payload
     assert budget.used(request.task_id) == 1
+    assert recorded_kinds(tmp_path) == ["decision", "execution_started", "outcome"]
+    assert AuditLedger(tmp_path / "audit.sqlite3").verify()[0] == 3
 
 
 def test_confidential_external_disclosure_has_no_effect(tmp_path: Path) -> None:
@@ -143,6 +159,7 @@ def test_confidential_external_disclosure_has_no_effect(tmp_path: Path) -> None:
     assert result.receipt is None
     assert not (tmp_path / "external.txt").exists()
     assert budget.used(request.task_id) == 0
+    assert recorded_kinds(tmp_path) == ["decision"]
 
 
 def test_modified_payload_is_denied_before_adapter(tmp_path: Path) -> None:
@@ -152,6 +169,7 @@ def test_modified_payload_is_denied_before_adapter(tmp_path: Path) -> None:
     assert result.decision.reason is DecisionReason.PAYLOAD_DIGEST_MISMATCH
     assert not (tmp_path / "internal.txt").exists()
     assert budget.used(request.task_id) == 0
+    assert recorded_kinds(tmp_path) == ["decision"]
 
 
 def test_missing_task_artifact_or_adapter_fails_closed(tmp_path: Path) -> None:
@@ -165,6 +183,7 @@ def test_missing_task_artifact_or_adapter_fails_closed(tmp_path: Path) -> None:
             gateway.execute(request.model_copy(update=change))
     assert not (tmp_path / "internal.txt").exists()
     assert budget.used(request.task_id) == 0
+    assert recorded_kinds(tmp_path) == ["error", "error", "error"]
 
 
 def test_budget_limit_and_duplicate_invocation_prevent_reexecution(tmp_path: Path) -> None:
@@ -202,3 +221,38 @@ def test_invalid_model_copy_cannot_bypass_payload_size_limit(tmp_path: Path) -> 
         gateway.execute(changed)
     assert budget.used(request.task_id) == 0
     assert not (tmp_path / "internal.txt").exists()
+
+
+def test_audit_failure_prevents_tool_execution(tmp_path: Path, monkeypatch) -> None:
+    gateway, request, budget = setup(tmp_path)
+
+    def fail_append(*args, **kwargs):
+        raise OSError("synthetic audit outage")
+
+    monkeypatch.setattr(AuditLedger, "append", fail_append)
+    with pytest.raises(OSError, match="audit outage"):
+        gateway.execute(request)
+    assert budget.used(request.task_id) == 0
+    assert not (tmp_path / "internal.txt").exists()
+
+
+def test_audit_failure_after_reservation_still_prevents_tool_effect(
+    tmp_path: Path, monkeypatch
+) -> None:
+    gateway, request, budget = setup(tmp_path)
+    original = AuditLedger.append
+    calls = 0
+
+    def fail_second_append(self, event):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("synthetic audit outage")
+        return original(self, event)
+
+    monkeypatch.setattr(AuditLedger, "append", fail_second_append)
+    with pytest.raises(OSError, match="audit outage"):
+        gateway.execute(request)
+    assert budget.used(request.task_id) == 1
+    assert not (tmp_path / "internal.txt").exists()
+    assert recorded_kinds(tmp_path) == ["decision"]
