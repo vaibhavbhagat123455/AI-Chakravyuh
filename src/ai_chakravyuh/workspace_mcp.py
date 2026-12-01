@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 from ai_chakravyuh.artifact_store import SqliteArtifactRepository
 from ai_chakravyuh.audit import AuditLedger
@@ -35,7 +36,7 @@ from ai_chakravyuh.tool_trust import (
     descriptor_digest,
 )
 from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
-from ai_chakravyuh.workspace import LocalWorkspaceFileAdapter
+from ai_chakravyuh.workspace import LocalWorkspaceFileAdapter, WorkspaceWriteError
 
 _MAX_CONTENT_BYTES = 262_144
 _MAX_EVIDENCE_BYTES = 1 * 1024 * 1024
@@ -216,18 +217,21 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         capability = issuer.issue_outbound(
             signed_contract, action, artifact, payload, destinations, invocation_id
         )
-        result = gateway.execute(
-            AgentToolRequest(
-                task_id=contract.task_id,
-                invocation_id=invocation_id,
-                artifact_id=artifact.artifact_id,
-                capability=capability,
-                action="workspace.write",
-                resource="workspace:files",
-                destination="workspace:local",
-                payload=payload,
+        try:
+            result = gateway.execute(
+                AgentToolRequest(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    artifact_id=artifact.artifact_id,
+                    capability=capability,
+                    action="workspace.write",
+                    resource="workspace:files",
+                    destination="workspace:local",
+                    payload=payload,
+                )
             )
-        )
+        except WorkspaceWriteError as exc:
+            raise ToolError(str(exc)) from None
         return {
             "allowed": result.decision.allowed,
             "reason": result.decision.reason.value,

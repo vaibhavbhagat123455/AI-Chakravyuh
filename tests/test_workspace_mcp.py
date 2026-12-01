@@ -96,4 +96,5 @@ async def test_workspace_server_rejects_path_escape_and_existing_file(tmp_path: 
             "create_workspace_file", {"relative_path": "existing.txt", "content": "replace"}
         )
         assert overwrite.is_error
+        assert "overwrite is disabled" in str(overwrite.content)
         assert (workspace / "existing.txt").read_text(encoding="utf-8") == "keep"

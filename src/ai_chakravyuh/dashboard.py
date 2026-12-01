@@ -11,7 +11,7 @@ from pathlib import Path
 from ai_chakravyuh.audit import AuditLedger
 
 
-def render_dashboard(state_dir: Path, output_file: Path) -> Path:
+def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = False) -> Path:
     """Verify audit integrity before rendering metadata; never render payload bytes."""
 
     if not output_file.parent.is_dir():
@@ -25,6 +25,16 @@ def render_dashboard(state_dir: Path, output_file: Path) -> Path:
     effects = sum(event.kind == "outcome" and event.reason == "executed" for event in events)
     report = state_dir / "internal_report.txt"
     report_status = "Written" if report.is_file() else "Not written"
+    mode_label = "Real local workspace" if workspace else "Synthetic local demonstration"
+    fourth_label = "Failed executions" if workspace else "Internal report"
+    fourth_value = (
+        str(sum(event.kind == "error" for event in events)) if workspace else report_status
+    )
+    boundary = (
+        "Only calls through the workspace gateway are mediated. Other desktop tools remain outside this boundary."
+        if workspace
+        else "Only the synthetic MCP adapter is mediated. Other desktop tools remain outside this demonstration."
+    )
     rows = []
     for event in events:
         tone = "ok" if event.reason in ("allowed", "executed") else "warn"
@@ -74,24 +84,25 @@ def render_dashboard(state_dir: Path, output_file: Path) -> Path:
   </style>
 </head>
 <body><main>
-  <div class="eyebrow">Synthetic local demonstration</div>
+  <div class="eyebrow">{mode_label}</div>
   <h1>AI Chakravyuh</h1>
   <p class="subtitle">Observed tool decisions and file effects. This page contains audit metadata only. It does not display report content, credentials, or raw prompts.</p>
   <section class="grid" aria-label="Summary">
     <div class="card"><div class="label">Allowed decisions</div><div class="value">{allowed}</div></div>
     <div class="card"><div class="label">Denied decisions</div><div class="value">{denied}</div></div>
-    <div class="card"><div class="label">Observed effects</div><div class="value">{effects}</div></div>
-    <div class="card"><div class="label">Internal report</div><div class="value" style="font-size: 22px">{report_status}</div></div>
+    <div class="card"><div class="label">Recorded completions</div><div class="value">{effects}</div></div>
+    <div class="card"><div class="label">{fourth_label}</div><div class="value" style="font-size: 22px">{fourth_value}</div></div>
   </section>
   <section class="panel"><h2>Evidence integrity</h2>
     <p><span class="status">Verified</span> · {sequence} chained events · head <code>{escape(head[:16])}</code></p>
     <p>A signed checkpoint must be stored separately to detect complete history replacement.</p>
   </section>
   <section class="panel"><h2>Recent activity</h2>
+    <p>Counts summarize the latest 100 audit events. An allowed policy decision may be followed by an adapter error; only a recorded completion indicates that execution finished. This is a saved snapshot, not a live view.</p>
     <table><thead><tr><th>Time (UTC)</th><th>Stage</th><th>Reason</th><th>Task</th><th>Request digest</th></tr></thead>
     <tbody>{row_html}</tbody></table>
   </section>
-  <footer>Only the synthetic MCP adapter is mediated. Other desktop tools remain outside this demonstration.</footer>
+  <footer>{boundary}</footer>
 </main></body></html>"""
     output_file.write_text(html, encoding="utf-8")
     return output_file
@@ -102,9 +113,12 @@ def main() -> None:
     default_state = Path(__file__).resolve().parents[2] / "demo_state"
     parser.add_argument("--state-dir", type=Path, default=default_state)
     parser.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--workspace", action="store_true", help="Show real workspace audit results"
+    )
     args = parser.parse_args()
     output = args.output or args.state_dir / "dashboard.html"
-    print(render_dashboard(args.state_dir, output))
+    print(render_dashboard(args.state_dir, output, workspace=args.workspace))
 
 
 if __name__ == "__main__":
