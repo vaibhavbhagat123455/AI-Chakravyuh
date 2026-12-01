@@ -1,0 +1,19 @@
+{
+  "description": "AI Chakravyuh Codex local tool policy hook",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --project \"/path/to/AI Chakravyuh\" python -m ai_chakravyuh.codex_hook",
+            "commandWindows": "uv run --project \"D:\\Engineering Vaibhav Bhagat\\5th Sem Hackathons\\AI Chakravyuh\" python -m ai_chakravyuh.codex_hook",
+            "timeout": 30,
+            "statusMessage": "Checking AI Chakravyuh tool policy"
+          }
+        ]
+      }
+    ]
+  }
+}

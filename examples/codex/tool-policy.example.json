@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "policy_version": "codex-demo-v1",
+  "gateway_tool_prefix": "mcp__ai-chakravyuh-demo__",
+  "allowed_tool_names": [
+    "mcp__ai-chakravyuh-demo__security_status",
+    "mcp__ai-chakravyuh-demo__security_evidence",
+    "mcp__ai-chakravyuh-demo__codex_hook_evidence"
+  ]
+}

@@ -15,6 +15,7 @@ from ai_chakravyuh.artifact_store import SqliteArtifactRepository
 from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.budget import ActionBudgetStore
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
+from ai_chakravyuh.codex_hook import default_state_dir
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.forensics import export_evidence, verify_evidence
@@ -222,6 +223,48 @@ def build_demo_server(state_dir: Path) -> MCPServer:
             "internal_report_written": (state_dir / "internal_report.txt").is_file(),
             "external_report_written": (state_dir / "blocked_external.txt").is_file(),
             "boundary": "Only the fixed synthetic report adapter is mediated",
+        }
+
+    @mcp.tool()
+    def codex_hook_evidence() -> dict[str, object]:
+        """Show redacted decisions made by the optional Codex local tool hook."""
+
+        hook_audit_path = Path(
+            os.environ.get(
+                "AI_CHAKRAVYUH_CODEX_AUDIT",
+                default_state_dir() / "codex-tool-audit.sqlite3",
+            )
+        )
+        if not hook_audit_path.is_file():
+            return {
+                "audit_integrity": "not_configured",
+                "audit_event_count": 0,
+                "recent_decisions": [],
+                "note": "Install and invoke the Codex PreToolUse hook to create its audit log",
+            }
+        hook_audit = AuditLedger(hook_audit_path)
+        try:
+            sequence, head = hook_audit.verify()
+            recent = hook_audit.recent_events(20)
+        except Exception:
+            return {
+                "audit_integrity": "failed",
+                "audit_event_count": 0,
+                "recent_decisions": [],
+            }
+        return {
+            "audit_integrity": "verified",
+            "audit_event_count": sequence,
+            "audit_head_sha256": head,
+            "recent_decisions": [
+                {
+                    "reason": event.reason,
+                    "occurred_at": event.occurred_at.isoformat(),
+                    "request_digest_prefix": event.request_digest[:12],
+                }
+                for event in recent
+            ],
+            "raw_tool_arguments_stored": False,
         }
 
     @mcp.tool()

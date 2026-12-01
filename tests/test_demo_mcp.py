@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from mcp import Client, StdioServerParameters
 
+from ai_chakravyuh.codex_hook import evaluate_pre_tool_use
 from ai_chakravyuh.demo_mcp import build_demo_server
 
 
@@ -23,6 +24,7 @@ async def test_mcp_demo_exposes_evidence_and_real_allow_deny_effects(tmp_path: P
         assert names == {
             "security_status",
             "security_evidence",
+            "codex_hook_evidence",
             "export_security_evidence",
             "verify_security_evidence",
             "try_synthetic_report",
@@ -106,6 +108,43 @@ async def test_mcp_evidence_refuses_tampered_audit(tmp_path: Path) -> None:
         result = await client.call_tool("security_evidence", {})
         assert result.is_error
         assert "verified" not in str(result)
+
+
+@pytest.mark.anyio
+async def test_codex_hook_evidence_is_visible_without_raw_arguments(
+    tmp_path: Path, monkeypatch
+) -> None:
+    hook_audit_path = tmp_path / "codex-hook-audit.sqlite3"
+    policy_path = tmp_path / "policy.json"
+    policy_path.write_text(
+        '{"schema_version":1,"policy_version":"codex-v1",'
+        '"gateway_tool_prefix":"mcp__ai-chakravyuh-demo__",'
+        '"allowed_tool_names":["mcp__ai-chakravyuh-demo__security_status"]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AI_CHAKRAVYUH_CODEX_AUDIT", str(hook_audit_path))
+    first = (
+        b'{"hook_event_name":"PreToolUse","session_id":"session-1",'
+        b'"tool_use_id":"call-1","tool_name":"mcp__ai-chakravyuh-demo__security_status",'
+        b'"tool_input":{"token":"private-value"}}'
+    )
+    second = first.replace(b"security_status", b"private_read")
+    assert evaluate_pre_tool_use(first, policy_path=policy_path, audit_path=hook_audit_path) is None
+    assert (
+        evaluate_pre_tool_use(second, policy_path=policy_path, audit_path=hook_audit_path)
+        is not None
+    )
+
+    async with Client(build_demo_server(tmp_path), raise_exceptions=True) as client:
+        result = await client.call_tool("codex_hook_evidence", {})
+    evidence = result.structured_content
+    assert evidence["audit_integrity"] == "verified"
+    assert evidence["audit_event_count"] == 2
+    assert evidence["raw_tool_arguments_stored"] is False
+    assert "codex_tool_blocked_mcp__ai-chakravyuh-demo__private_read" in str(
+        evidence["recent_decisions"]
+    )
+    assert "private-value" not in str(evidence)
 
 
 def test_demo_checkpoint_key_must_be_exactly_32_bytes(tmp_path: Path, monkeypatch) -> None:

@@ -66,7 +66,7 @@ The local audit ledger appends structured decision/execution-start/outcome/error
 
 The synthetic gateway records a decision before budget reservation and any tool effect. It records execution start after reservation but before adapter entry, followed by an outcome or error. Before each append, the audit ledger verifies its existing chain within the same SQLite write transaction. If the chain is corrupt, or the decision or execution-start audit write fails, the adapter is not called. This full scan favors correctness over large-ledger performance; indexed checkpointing and independent anchoring are future work. An absent outcome after a start event means the result is uncertain and needs reconciliation; a failed outcome write cannot undo an already completed external effect.
 
-## Module 15: synthetic evaluation
+## Synthetic policy evaluation
 
 The first deterministic ablation fixes eight proposed actions and their expected allow/deny outcomes. It compares unrestricted execution, a simple keyword filter, signed contract scope alone, and signed contract plus data-flow enforcement. It reports benign completion separately from unauthorized-action prevention. This is a local policy unit benchmark with no model, prompt-injection delivery channel, or AgentDojo scorer. It establishes an honest baseline for later agent-level experiments; it cannot support a claim of general attack resistance.
 
@@ -110,6 +110,10 @@ The local stdio MCP demo exposes evidence export and verification results to the
 
 `WindowsDpapiProtector` uses Windows DPAPI without the machine-wide flag and binds ciphertext to a purpose-specific entropy value. `WindowsDpapiKeyStore` atomically creates a protected 32-byte key without replacing an existing file, fails closed on malformed ciphertext, and reloads it for the synthetic MCP checkpoint. DPAPI normally restricts decryption to the same user profile on the same computer. Key rotation and recovery are not implemented, and the protector is not wired into the credential broker. Malware running as the same user can generally request decryption, so DPAPI does not protect an active compromised account.
 
+## Module 16: Codex Desktop local tool policy hook
+
+The opt-in Codex `PreToolUse` command hook receives the local tool name and JSON arguments, checks an operator-maintained policy outside the repository, and permits only exact MCP tool names belonging to the configured Chakravyuh server prefix. Other local tool calls are denied, and the hook stores a hash of request data with the decision in the existing audit chain. This turns the Codex harness into an outer policy point for covered local tools while leaving the Chakravyuh MCP gateway as the intended route to real services. It is not a complete host security boundary: hosted search/browser tools and specialized paths can bypass hook coverage, and a hook timeout or execution failure can let a call proceed. Stronger industrial deployment needs managed hook policy, installation outside agent-writable paths, and a verified coverage matrix for the exact Codex version and enabled tools.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -143,5 +147,8 @@ The local stdio MCP demo exposes evidence export and verification results to the
 - [OAuth 2.0 Security Best Current Practice (RFC 9700)](https://datatracker.ietf.org/doc/html/rfc9700)
 - [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
 - [Windows DPAPI CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+- [Codex lifecycle hooks and tool coverage](https://learn.chatgpt.com/docs/hooks)
+- [Codex plugins and MCP tool approval controls](https://developers.openai.com/plugins/build/plugins)
+- [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 - [OWASP agent identity and privilege abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)
 - [OWASP inter-agent communication security](https://genai.owasp.org/agentic-applications-2026/asi07-insecure-inter-agent-communication/)
