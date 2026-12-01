@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+if ! command -v uv >/dev/null 2>&1; then
+    echo 'AI Chakravyuh: uv is required for the pre-push checks.' >&2
+    exit 1
+fi
+
+uv sync --locked --extra dev
+uv run --locked pytest -q
+uv run --locked ruff check .
+uv run --locked ruff format --check .

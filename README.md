@@ -16,6 +16,8 @@ uv run pytest
 uv run ruff check .
 ```
 
+This private repository uses a local pre-push gate instead of consuming hosted CI minutes. Install the versioned hook in a clone with `git config core.hooksPath .githooks`. It checks the locked dependencies, tests, lint, and formatting before a push. Run the same commands manually if hooks are unavailable. A local hook is a developer safeguard, not a server-side security control.
+
 The intended architecture and trust boundaries are described in [docs/architecture.md](docs/architecture.md).
 
 ## Status
