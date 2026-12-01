@@ -26,8 +26,15 @@ The seven project layers are: (1) identity and intent, (2) tool trust, (3) data 
 
 This design only controls calls routed through its gateway. Built-in terminal, browser, file, or other MCP tools in a desktop client may bypass it. Protected credentials and resources must be withheld from those paths, and hostile code needs isolation outside the agent process. A compromised gateway, issuer key, or host is outside the initial threat model.
 
+## Module 2: provenance and labels
+
+Trusted adapters bind a confidentiality label, integrity label, and source ID to exact payload bytes using a SHA-256 digest. A derived model output inherits the most restrictive confidentiality and the least trusted integrity of every known input. Model output is always marked untrusted. Missing or excessive dependency information becomes `restricted` and `untrusted` with an unknown source; the system does not silently drop provenance. These labels are not yet connected to a registered destination policy or an execution gateway.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
 - [Python HMAC and constant-time comparison](https://docs.python.org/3/library/hmac.html)
 - [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/top-10-for-agentic-applications-2026/)
+- [CaMeL research artifact and paper](https://github.com/google-research/camel-prompt-injection)
+- [Fides information-flow research](https://www.microsoft.com/en-us/research/publication/securing-ai-agents-with-information-flow-control/)
+- [NIST SP 800-53 AC-4 information-flow enforcement](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-53r5.pdf)

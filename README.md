@@ -6,6 +6,8 @@ AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using 
 
 Module 1, intent-bound authorization, is being built first. Its library validates immutable task contracts, issues and stores them after a trusted approval decision, and evaluates normalized actions against the signed scope. The package does **not** yet authenticate desktop-agent or approver sessions, intercept their tools, or provide an execution gateway. A connected agent is not protected until the relevant resource is reachable only through an enforced adapter.
 
+Module 2 now has a conservative provenance core: trusted adapters can bind labels to payload digests, and model output inherits all known input labels. Incomplete dependency information is treated as restricted and untrusted. Destination enforcement is the next integration step.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
