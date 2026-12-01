@@ -14,6 +14,8 @@ An encrypted, task-scoped memory store keeps labeled context as data, verifies c
 
 A WSL2/Bubblewrap runner prototype executes a trusted configured command with no network namespace, no Windows drive mounts, read-only system paths and one writable Linux workspace. On this laptop, subprocess checks confirmed that `/mnt/c` was absent, outbound connection failed, and writes reached only the configured Linux workspace. This does not isolate against WSL kernel flaws or other processes running as the same Windows user. No desktop tool is routed through this runner yet.
 
+The local credential broker encrypts credential bytes and issues one-use, invocation-scoped leases for a fixed action/resource. It is not connected to any real account, desktop client, or MCP tool. Windows protected key provisioning, provider token revocation and adapter isolation remain future work.
+
 The repository also includes a redacted local results dashboard and an eight-case synthetic policy comparison. These show observed behavior of the current demo. They do not establish resistance to real prompt injection or production readiness.
 
 **Current boundary:** Only calls routed through this gateway are checked. Codex, Kimi, Antigravity, and ChatGPT Desktop may have their own terminal, browser, file and MCP tools that bypass it. There are no authenticated desktop or approver sessions, secure hostile-code sandbox, credential broker, real account adapters, or host-level containment yet. Do not use this prototype to protect real credentials or private data.

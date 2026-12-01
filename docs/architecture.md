@@ -90,6 +90,10 @@ The first persistent memory store accepts only a trusted, payload-bound artifact
 
 `WslBubblewrapRunner` runs a trusted, fixed command inside an existing Linux workspace in a named WSL2 distribution. Bubblewrap unshares network, IPC, PID and other supported namespaces, exposes `/usr`, `/bin`, `/lib` and `/lib64` read-only, gives the child a private `/tmp`, clears its environment, and mounts only the configured Linux workspace writable at `/work`. Windows-mounted workspaces are rejected. GNU `timeout` and `prlimit` bound elapsed time, address space and CPU time. On this laptop, a real subprocess verified that `/mnt/c` was absent, a connection attempt to `1.1.1.1:53` failed, and a file written at `/work` appeared in the configured WSL workspace. This is a local sandbox prototype, not a security boundary against WSL kernel vulnerabilities or a malicious same-user process with direct WSL access. It requires Ubuntu/WSL2, Bubblewrap, coreutils and util-linux on Linux, plus a dedicated Linux workspace. The model must never choose the runner command, workspace, WSL distribution, or launcher arguments; a trusted operator must configure those. A real connector must not expose arbitrary host paths or commands.
 
+## Module 7: scoped credential leases
+
+The local credential broker encrypts credentials at rest with AES-256-GCM and authenticates the credential ID, tenant, exact action and resource as associated data. A trusted caller can request a lease for one task and invocation, with a maximum five-minute lifetime. Redemption validates the signed lease and exact stored scope, then atomically marks the lease used before returning the secret to the trusted adapter. Reuse, tampering, expiry, wrong scope and credential revocation fail closed. The broker is not exposed over MCP, and no actual provider credential is stored in the demo. Keys are supplied by the caller and still need Windows-protected provisioning and rotation. Returning plaintext even to a trusted adapter means that adapter process must itself be isolated and must never log or return the credential. Provider token revocation/rotation remains controlled by the provider; a local TTL cannot invalidate a copied bearer credential at the remote service.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -118,3 +122,6 @@ The first persistent memory store accepts only a trusted, payload-bound artifact
 - [Cryptography AES-GCM usage and nonce requirements](https://cryptography.io/en/stable/hazmat/primitives/aead/)
 - [Bubblewrap namespace and mount options](https://github.com/containers/bubblewrap/blob/main/bubblewrap.c)
 - [Microsoft WSL filesystem and Windows-drive integration](https://learn.microsoft.com/en-us/windows/wsl/filesystems)
+- [OAuth 2.0 Security Best Current Practice (RFC 9700)](https://datatracker.ietf.org/doc/html/rfc9700)
+- [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
+- [Windows DPAPI CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
