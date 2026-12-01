@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from ai_chakravyuh.windows_key_protection import WindowsDpapiProtector
+from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore, WindowsDpapiProtector
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI is OS-specific")
@@ -37,3 +37,16 @@ def test_dpapi_constructor_rejects_empty_purpose() -> None:
     else:
         with pytest.raises(OSError, match="only on Windows"):
             WindowsDpapiProtector("test")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI is OS-specific")
+def test_dpapi_key_store_persists_without_exposing_or_replacing_key(tmp_path) -> None:
+    path = tmp_path / "checkpoint.dpapi"
+    first_store = WindowsDpapiKeyStore(path, "checkpoint-key-test")
+    first_key = first_store.load_or_create()
+
+    assert len(first_key) == 32
+    assert path.read_bytes() != first_key
+    assert WindowsDpapiKeyStore(path, "checkpoint-key-test").load_or_create() == first_key
+    with pytest.raises(OSError):
+        WindowsDpapiKeyStore(path, "different-key-purpose").load_or_create()

@@ -3,7 +3,10 @@
 import ctypes
 import hashlib
 import os
+import stat
+import tempfile
 from ctypes import wintypes
+from pathlib import Path
 
 _PREFIX = b"ACK-DPAPI-v1\x00"
 _UI_FORBIDDEN = 0x1
@@ -104,3 +107,54 @@ class WindowsDpapiProtector:
         if not isinstance(ciphertext, bytes) or not ciphertext.startswith(_PREFIX):
             raise ValueError("unsupported DPAPI ciphertext format")
         return self._transform(ciphertext[len(_PREFIX) :], decrypt=True)
+
+
+class WindowsDpapiKeyStore:
+    """Persist one 32-byte key as current-user DPAPI ciphertext without replacement."""
+
+    def __init__(self, path: Path, purpose: str) -> None:
+        if not path.parent.is_dir():
+            raise ValueError("DPAPI key store parent directory must already exist")
+        self._path = path
+        self._protector = WindowsDpapiProtector(purpose)
+
+    def _load(self) -> bytes:
+        try:
+            info = self._path.lstat()
+        except FileNotFoundError:
+            raise
+        if not stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode):
+            raise OSError("DPAPI key store must be a regular file, not a link")
+        if not 1 <= info.st_size <= _MAX_SECRET_BYTES:
+            raise ValueError("DPAPI key store file has an invalid size")
+        ciphertext = self._path.read_bytes()
+        key = self._protector.unprotect(ciphertext)
+        if len(key) != 32:
+            raise ValueError("DPAPI key store does not contain a 32-byte key")
+        return key
+
+    def load_or_create(self) -> bytes:
+        """Read the existing key or atomically publish a new key without replacing one."""
+        try:
+            return self._load()
+        except FileNotFoundError:
+            pass
+
+        key = os.urandom(32)
+        ciphertext = self._protector.protect(key)
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=".chakravyuh-key-", suffix=".tmp", dir=self._path.parent
+        )
+        temporary_path = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(ciphertext)
+                handle.flush()
+                os.fsync(handle.fileno())
+            try:
+                os.link(temporary_path, self._path)
+            except FileExistsError:
+                return self._load()
+            return key
+        finally:
+            temporary_path.unlink(missing_ok=True)

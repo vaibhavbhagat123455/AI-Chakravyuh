@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -58,12 +59,21 @@ async def test_mcp_demo_exposes_evidence_and_real_allow_deny_effects(tmp_path: P
 
         exported = await client.call_tool("export_security_evidence", {})
         assert exported.structured_content["verified_before_export"] is True
-        assert exported.structured_content["verification_key_persistent"] is False
+        assert exported.structured_content["verification_key_persistent"] is (
+            os.name == "nt" or os.environ.get("AI_CHAKRAVYUH_DEMO_CHECKPOINT_KEY") is not None
+        )
         verified = await client.call_tool(
             "verify_security_evidence",
             {"bundle_json": exported.structured_content["bundle_json"]},
         )
         assert verified.structured_content["integrity"] == "verified"
+        restarted_server = build_demo_server(tmp_path)
+        async with Client(restarted_server, raise_exceptions=True) as restarted_client:
+            verified_after_restart = await restarted_client.call_tool(
+                "verify_security_evidence",
+                {"bundle_json": exported.structured_content["bundle_json"]},
+            )
+        assert verified_after_restart.structured_content["integrity"] == "verified"
         tampered = exported.structured_content["bundle_json"].replace(
             '"reason":"allowed"', '"reason":"denied"', 1
         )

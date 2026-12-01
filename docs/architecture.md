@@ -104,11 +104,11 @@ The audit ledger can create a consistent redacted record snapshot and sign its c
 
 ## Module 13: local MCP evidence tools
 
-The local stdio MCP demo exposes evidence export and verification results to the desktop host. The returned bundle contains security metadata only, not report contents. Without an explicitly configured environment checkpoint key, its signing key is process-only, so a new process cannot verify an old bundle. This remains a synthetic demonstration and does not intercept unrelated desktop tools.
+The local stdio MCP demo exposes evidence export and verification results to the desktop host. The returned bundle contains security metadata only, not report contents. Windows stores its checkpoint key in a current-user DPAPI file by default; other platforms need an explicit environment key for persistence. This remains a synthetic demonstration and does not intercept unrelated desktop tools.
 
 ## Module 14: Windows current-user key protection
 
-`WindowsDpapiProtector` uses Windows DPAPI without the machine-wide flag and binds ciphertext to a purpose-specific entropy value. The non-interactive flow stores only encrypted output when the caller persists it; DPAPI normally restricts decryption to the same user profile on the same computer. This is a primitive only: no key storage path, atomic rotation, recovery or integration with the credential broker/MCP checkpoint key is implemented. Malware running as the same user can generally request decryption, so DPAPI does not protect an active compromised account.
+`WindowsDpapiProtector` uses Windows DPAPI without the machine-wide flag and binds ciphertext to a purpose-specific entropy value. `WindowsDpapiKeyStore` atomically creates a protected 32-byte key without replacing an existing file, fails closed on malformed ciphertext, and reloads it for the synthetic MCP checkpoint. DPAPI normally restricts decryption to the same user profile on the same computer. Key rotation and recovery are not implemented, and the protector is not wired into the credential broker. Malware running as the same user can generally request decryption, so DPAPI does not protect an active compromised account.
 
 ## References
 

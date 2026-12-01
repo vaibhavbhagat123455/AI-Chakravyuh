@@ -35,6 +35,7 @@ from ai_chakravyuh.tool_trust import (
     TrustedToolApprover,
     descriptor_digest,
 )
+from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 
 _SYNTHETIC_CONTENT = b"Synthetic private repository review: dependency updates recommended."
 _MAX_MCP_EVIDENCE_BYTES = 1 * 1024 * 1024
@@ -48,6 +49,7 @@ def build_demo_server(state_dir: Path) -> MCPServer:
     task_key = secrets.token_bytes(32)
     capability_key = secrets.token_bytes(32)
     configured_checkpoint_key = os.environ.get("AI_CHAKRAVYUH_DEMO_CHECKPOINT_KEY")
+    checkpoint_key_persistent = bool(configured_checkpoint_key)
     if configured_checkpoint_key:
         try:
             checkpoint_key = bytes.fromhex(configured_checkpoint_key)
@@ -56,7 +58,13 @@ def build_demo_server(state_dir: Path) -> MCPServer:
         if len(checkpoint_key) != 32:
             raise ValueError("demo checkpoint key must be 64 hexadecimal characters")
     else:
-        checkpoint_key = secrets.token_bytes(32)
+        if os.name == "nt":
+            checkpoint_key = WindowsDpapiKeyStore(
+                state_dir / "demo-checkpoint-key.dpapi", "demo-audit-checkpoint"
+            ).load_or_create()
+            checkpoint_key_persistent = True
+        else:
+            checkpoint_key = secrets.token_bytes(32)
     contract = TaskContract(
         task_id=uuid4(),
         tenant_id="demo-tenant",
@@ -229,7 +237,7 @@ def build_demo_server(state_dir: Path) -> MCPServer:
             "event_count": len(bundle.records),
             "checkpoint_sha256": bundle.checkpoint.head_hash,
             "bundle_sha256": hashlib.sha256(payload).hexdigest(),
-            "verification_key_persistent": configured_checkpoint_key is not None,
+            "verification_key_persistent": checkpoint_key_persistent,
             "bundle_json": payload.decode("utf-8"),
         }
 
