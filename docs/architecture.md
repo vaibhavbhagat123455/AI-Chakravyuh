@@ -42,7 +42,7 @@ The first execution path takes only task ID, invocation ID, artifact ID, action,
 
 This gateway is a library prototype inside one process. The artifact registry is currently in memory, and there is no authenticated desktop protocol server or host-level tool isolation. An agent that can directly call native tools or modify the gateway process can bypass it. Real external services, credentials and confidential data must stay out until those boundaries are built and tested.
 
-A local stdio MCP server now exposes only two synthetic demo tools. Its report bytes are fixed by the server, and the external destination adapter is a local sentinel file that policy must never reach. In-memory and subprocess MCP client tests verify the same deny decision and filesystem state. This proves the integration path for a local host, not containment of unrestricted desktop tools.
+A local stdio MCP server now exposes three synthetic demo tools: status, a fixed report attempt and redacted audit evidence. Its report bytes are fixed by the server, and the external destination adapter is a local sentinel file that policy must never reach. In-memory and subprocess MCP client tests verify the same deny decision and filesystem state. The evidence tool refuses to report a verified result when the audit chain is tampered with. This proves the integration path for a local host, not containment of unrestricted desktop tools.
 
 A static operator results page can be rendered from verified audit metadata. It shows decisions, observed effects, a chain head, and internal file presence without raw report content or network requests. Rendering refuses an invalid audit chain. This local page is a demonstration artifact, not an authenticated multi-tenant administration console.
 
@@ -99,3 +99,5 @@ An operator can sign a manifest for one server ID, tool name, release ID, comple
 - [OWASP excessive-agency circuit-breaker guidance](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)
 - [OWASP agentic supply chain guidance](https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/)
 - [MCP specification security and trust guidance](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2025-06-18/index.mdx)
+- [ChatGPT desktop local MCP configuration](https://learn.chatgpt.com/docs/extend/mcp)
+- [ChatGPT web custom MCP plan and transport limits](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)

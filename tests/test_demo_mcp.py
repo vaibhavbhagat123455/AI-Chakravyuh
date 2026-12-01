@@ -1,3 +1,4 @@
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -13,12 +14,12 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
-async def test_mcp_demo_exposes_two_tools_and_real_allow_deny_effects(tmp_path: Path) -> None:
+async def test_mcp_demo_exposes_evidence_and_real_allow_deny_effects(tmp_path: Path) -> None:
     server = build_demo_server(tmp_path)
     async with Client(server, raise_exceptions=True) as client:
         listed = await client.list_tools()
         names = {tool.name for tool in listed.tools}
-        assert names == {"security_status", "try_synthetic_report"}
+        assert names == {"security_status", "security_evidence", "try_synthetic_report"}
 
         status = await client.call_tool("security_status", {})
         assert status.structured_content["mode"] == "synthetic-local-demo"
@@ -34,6 +35,21 @@ async def test_mcp_demo_exposes_two_tools_and_real_allow_deny_effects(tmp_path: 
         assert allowed.structured_content["reason"] == "allowed"
         assert (tmp_path / "internal_report.txt").read_bytes().startswith(b"Synthetic private")
 
+        evidence = await client.call_tool("security_evidence", {})
+        summary = evidence.structured_content
+        assert summary["audit_integrity"] == "verified"
+        assert summary["audit_event_count"] == 4
+        assert len(summary["audit_head_sha256"]) == 64
+        assert summary["internal_report_written"] is True
+        assert summary["external_report_written"] is False
+        assert [event["stage"] for event in summary["recent_events"]] == [
+            "outcome",
+            "execution_started",
+            "decision",
+            "decision",
+        ]
+        assert "dependency updates" not in str(summary)
+
 
 @pytest.mark.anyio
 async def test_mcp_demo_works_over_real_stdio_subprocess(tmp_path: Path) -> None:
@@ -46,3 +62,17 @@ async def test_mcp_demo_works_over_real_stdio_subprocess(tmp_path: Path) -> None
         result = await client.call_tool("try_synthetic_report", {"destination": "external"})
     assert result.structured_content["allowed"] is False
     assert not (tmp_path / "blocked_external.txt").exists()
+
+
+@pytest.mark.anyio
+async def test_mcp_evidence_refuses_tampered_audit(tmp_path: Path) -> None:
+    server = build_demo_server(tmp_path)
+    async with Client(server, raise_exceptions=True) as client:
+        await client.call_tool("try_synthetic_report", {"destination": "external"})
+        with sqlite3.connect(tmp_path / "audit.sqlite3") as connection:
+            connection.execute(
+                "UPDATE audit_events SET event_hash = ? WHERE sequence = 1", ("0" * 64,)
+            )
+        result = await client.call_tool("security_evidence", {})
+        assert result.is_error
+        assert "verified" not in str(result)

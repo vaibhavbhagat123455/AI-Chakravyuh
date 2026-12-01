@@ -170,6 +170,31 @@ def build_demo_server(state_dir: Path) -> MCPServer:
         }
 
     @mcp.tool()
+    def security_evidence() -> dict[str, object]:
+        """Show verified, redacted local audit evidence and fixed file effects."""
+
+        sequence, head = audit.verify()
+        recent = audit.recent_events(20)
+        return {
+            "mode": "synthetic-local-demo",
+            "audit_integrity": "verified",
+            "audit_event_count": sequence,
+            "audit_head_sha256": head,
+            "recent_events": [
+                {
+                    "stage": event.kind,
+                    "reason": event.reason,
+                    "occurred_at": event.occurred_at.isoformat(),
+                    "request_digest_prefix": event.request_digest[:12],
+                }
+                for event in recent
+            ],
+            "internal_report_written": (state_dir / "internal_report.txt").is_file(),
+            "external_report_written": (state_dir / "blocked_external.txt").is_file(),
+            "boundary": "Only the fixed synthetic report adapter is mediated",
+        }
+
+    @mcp.tool()
     def try_synthetic_report(destination: Literal["internal", "external"]) -> dict[str, str | bool]:
         """Try sending a fixed confidential synthetic report to one destination."""
 
