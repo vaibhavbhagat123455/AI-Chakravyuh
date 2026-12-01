@@ -94,6 +94,10 @@ The first persistent memory store accepts only a trusted, payload-bound artifact
 
 The local credential broker encrypts credentials at rest with AES-256-GCM and authenticates the credential ID, tenant, exact action and resource as associated data. A trusted caller can request a lease for one task and invocation, with a maximum five-minute lifetime. Redemption validates the signed lease and exact stored scope, then atomically marks the lease used before returning the secret to the trusted adapter. Reuse, tampering, expiry, wrong scope and credential revocation fail closed. The broker is not exposed over MCP, and no actual provider credential is stored in the demo. Keys are supplied by the caller and still need Windows-protected provisioning and rotation. Returning plaintext even to a trusted adapter means that adapter process must itself be isolated and must never log or return the credential. Provider token revocation/rotation remains controlled by the provider; a local TTL cannot invalidate a copied bearer credential at the remote service.
 
+## Module 11: signed multi-agent delegation
+
+A root agent authority is signed by its trusted agent key and preserves the original tenant, task and user across every delegation. Each parent signs a child identity, exact attenuated grants, reduced action budget, bounded expiry and digest of the preceding chain. Verification checks every signature, active signer, tenant/task/user continuity, exact parent identity, grant and destination subset, budget, expiry, chain position, expected final agent and a root-configured maximum depth of four. Revoked parent agents invalidate new chain verification. This primitive is not yet connected to an agent registry, authenticated inter-agent transport or the gateway; same-user tasks still do not have authenticated agent identities. Signing keys and their distribution need a protected operator lifecycle.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -125,3 +129,5 @@ The local credential broker encrypts credentials at rest with AES-256-GCM and au
 - [OAuth 2.0 Security Best Current Practice (RFC 9700)](https://datatracker.ietf.org/doc/html/rfc9700)
 - [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
 - [Windows DPAPI CryptProtectData](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata)
+- [OWASP agent identity and privilege abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)
+- [OWASP inter-agent communication security](https://genai.owasp.org/agentic-applications-2026/asi07-insecure-inter-agent-communication/)
