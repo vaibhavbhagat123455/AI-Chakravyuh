@@ -34,6 +34,12 @@ An outbound decision now requires a valid signed task scope, matching artifact t
 
 The budget ledger calls this outbound decision itself rather than trusting a caller-supplied allow flag. SQLite `BEGIN IMMEDIATE` serializes reservation checks and inserts across connections; one writer can hold the transaction at a time. This local ledger does not yet contain adapter outcome receipts or distributed deployment coordination.
 
+## Synthetic execution gateway
+
+The first execution path takes only task ID, invocation ID, artifact ID, action, resource, destination and payload bytes from the agent-facing request. The gateway supplies tenant/user/agent identity from its trusted construction, loads the signed task from its repository, looks up the registered artifact, and routes only an exact action/resource/destination tuple to a registered adapter. Unknown tasks, artifacts and tools fail closed. Its synthetic report adapter writes to a fixed local file chosen by the trusted operator, so tests inspect actual filesystem effects after allow and deny decisions.
+
+This gateway is a library prototype inside one process. The artifact registry is currently in memory, and there is no authenticated desktop protocol server or host-level tool isolation. An agent that can directly call native tools or modify the gateway process can bypass it. Real external services, credentials and confidential data must stay out until those boundaries are built and tested.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)

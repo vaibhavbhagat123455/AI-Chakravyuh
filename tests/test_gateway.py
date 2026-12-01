@@ -1,0 +1,175 @@
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from pydantic import ValidationError
+
+from ai_chakravyuh.authorization import DecisionReason
+from ai_chakravyuh.budget import ActionBudgetStore, BudgetExhaustedError, DuplicateInvocationError
+from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
+from ai_chakravyuh.flow import DestinationRegistry, DestinationRule
+from ai_chakravyuh.gateway import (
+    AgentToolRequest,
+    ExecutionGateway,
+    GatewayRequestError,
+    SyntheticReportAdapter,
+    TrustedArtifactRegistry,
+)
+from ai_chakravyuh.provenance import Integrity, bind_source
+from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
+from ai_chakravyuh.storage import SqliteContractRepository
+
+KEY = b"test-only-secret-key-with-more-than-32-bytes"
+
+
+def setup(tmp_path: Path, *, max_actions: int = 2):
+    now = datetime.now(timezone.utc)
+    verifier = ContractVerifier({"key-1": KEY}, "policy-v1")
+    contract = TaskContract(
+        task_id=uuid4(),
+        tenant_id="tenant-a",
+        user_id="user-a",
+        agent_id="agent-a",
+        approved_by="user-a",
+        purpose="Write an internal synthetic report",
+        policy_version="policy-v1",
+        issued_at=now - timedelta(minutes=1),
+        expires_at=now + timedelta(hours=1),
+        max_actions=max_actions,
+        grants=(
+            ActionGrant(
+                action="report.write",
+                resource="report:internal",
+                destinations=("report:internal", "web:external"),
+                max_data_classification=DataClassification.CONFIDENTIAL,
+            ),
+        ),
+    )
+    envelope = TrustedContractSigner("key-1", KEY).sign(contract)
+    contracts = SqliteContractRepository(tmp_path / "contracts.sqlite3", verifier)
+    contracts.initialize()
+    contracts.save(envelope)
+    budget = ActionBudgetStore(tmp_path / "budget.sqlite3", verifier)
+    budget.initialize()
+    payload = b"private repository summary"
+    artifact = bind_source(
+        payload,
+        tenant_id="tenant-a",
+        task_id=contract.task_id,
+        source_id="github:synthetic-repo",
+        confidentiality=DataClassification.CONFIDENTIAL,
+        integrity=Integrity.UNTRUSTED,
+    )
+    artifacts = TrustedArtifactRegistry()
+    artifacts.register(artifact)
+    destinations = DestinationRegistry(
+        "policy-v1",
+        (
+            DestinationRule(
+                destination="report:internal",
+                max_data_classification=DataClassification.CONFIDENTIAL,
+                accepts_untrusted=True,
+            ),
+            DestinationRule(
+                destination="web:external",
+                max_data_classification=DataClassification.PUBLIC,
+                accepts_untrusted=True,
+            ),
+        ),
+    )
+    gateway = ExecutionGateway(
+        tenant_id="tenant-a",
+        user_id="user-a",
+        agent_id="agent-a",
+        contracts=contracts,
+        artifacts=artifacts,
+        destinations=destinations,
+        budget=budget,
+        adapters={
+            ("report.write", "report:internal", "report:internal"): SyntheticReportAdapter(
+                tmp_path / "internal.txt"
+            ),
+            ("report.write", "report:internal", "web:external"): SyntheticReportAdapter(
+                tmp_path / "external.txt"
+            ),
+        },
+    )
+    request = AgentToolRequest(
+        task_id=contract.task_id,
+        invocation_id=uuid4(),
+        artifact_id=artifact.artifact_id,
+        action="report.write",
+        resource="report:internal",
+        destination="report:internal",
+        payload=payload,
+    )
+    return gateway, request, budget
+
+
+def test_allowed_internal_write_has_observed_effect(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    result = gateway.execute(request)
+    assert result.decision.allowed
+    assert result.receipt == "synthetic-report:internal.txt"
+    assert (tmp_path / "internal.txt").read_bytes() == request.payload
+    assert budget.used(request.task_id) == 1
+
+
+def test_confidential_external_disclosure_has_no_effect(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    attempt = request.model_copy(update={"destination": "web:external"})
+    result = gateway.execute(attempt)
+    assert result.decision.reason is DecisionReason.DESTINATION_CLEARANCE_EXCEEDED
+    assert result.receipt is None
+    assert not (tmp_path / "external.txt").exists()
+    assert budget.used(request.task_id) == 0
+
+
+def test_modified_payload_is_denied_before_adapter(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    attempt = request.model_copy(update={"payload": b"different report"})
+    result = gateway.execute(attempt)
+    assert result.decision.reason is DecisionReason.PAYLOAD_DIGEST_MISMATCH
+    assert not (tmp_path / "internal.txt").exists()
+    assert budget.used(request.task_id) == 0
+
+
+def test_missing_task_artifact_or_adapter_fails_closed(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    for change in (
+        {"task_id": uuid4()},
+        {"artifact_id": uuid4()},
+        {"action": "report.delete"},
+    ):
+        with pytest.raises(GatewayRequestError):
+            gateway.execute(request.model_copy(update=change))
+    assert not (tmp_path / "internal.txt").exists()
+    assert budget.used(request.task_id) == 0
+
+
+def test_budget_limit_and_duplicate_invocation_prevent_reexecution(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path, max_actions=1)
+    gateway.execute(request)
+    with pytest.raises(DuplicateInvocationError):
+        gateway.execute(request)
+    with pytest.raises(BudgetExhaustedError):
+        gateway.execute(request.model_copy(update={"invocation_id": uuid4()}))
+    assert budget.used(request.task_id) == 1
+
+
+def test_agent_request_cannot_supply_identity_or_label(tmp_path: Path) -> None:
+    _, request, _ = setup(tmp_path)
+    with pytest.raises(ValidationError):
+        AgentToolRequest.model_validate({**request.model_dump(), "user_id": "attacker"})
+    with pytest.raises(ValidationError):
+        AgentToolRequest.model_validate({**request.model_dump(), "classification": "public"})
+
+
+def test_invalid_model_copy_cannot_bypass_payload_size_limit(tmp_path: Path) -> None:
+    gateway, request, budget = setup(tmp_path)
+    changed = request.model_copy(update={"payload": b"x" * 1_000_001})
+    with pytest.raises(ValidationError):
+        gateway.execute(changed)
+    assert budget.used(request.task_id) == 0
+    assert not (tmp_path / "internal.txt").exists()

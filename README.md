@@ -10,6 +10,8 @@ Module 2 now has a conservative provenance core: trusted adapters can bind label
 
 A local SQLite action ledger now reserves a slot against the signed action budget before an outbound side effect. It rejects duplicate invocation IDs and stops concurrent requests at the task limit. Actual tool interception and outcome receipts are still to be built.
 
+A first synthetic execution gateway now loads the signed task and registered artifact from trusted state, normalizes the agent request, checks policy and budget, and writes through a fixed report adapter. It demonstrates real allowed and denied file effects locally. Desktop MCP connectivity, authenticated sessions, durable outcome receipts, and real resource adapters remain future work.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
