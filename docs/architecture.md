@@ -72,6 +72,10 @@ The first deterministic ablation fixes eight proposed actions and their expected
 
 The first detector counts distinct denied invocations for one task within a five-minute window; duplicate stage events, older requests, and other tasks do not count. A trusted operator service verifies the audit chain, records an incident signal, revokes the task in the reservation database, and records containment. Subsequent reservations fail. This service is intentionally absent from the unauthenticated synthetic MCP interface, where agent-controlled denials could otherwise cause a denial of service. An authenticated operator interface, incident queue, cancellation of in-flight work and configurable policy are future work.
 
+## Module 8: MCP tool descriptor approval
+
+An operator can sign a manifest for one server ID, tool name, release ID, complete MCP tool descriptor hash, and bounded approval window using Ed25519. The runtime verifier checks the signature against configured public keys, requires the configured active release, and hashes every advertised descriptor field, including descriptions, schemas and annotations. It rejects metadata drift, replay of a superseded release, expired approvals and revoked signing keys. This is an independent approval primitive; the current synthetic gateway has no external MCP client and does not yet invoke this verifier before dispatch. Descriptor pinning does not attest the server binary, remote endpoint, runtime behavior, or safe content in tool responses. Those require separate execution isolation, transport identity and ongoing runtime checks.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -88,3 +92,5 @@ The first detector counts distinct denied invocations for one task within a five
 - [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
 - [AgentDojo evaluation methodology and original dataset](https://arxiv.org/abs/2406.13352)
 - [OWASP excessive-agency circuit-breaker guidance](https://genai.owasp.org/llm2026/llm032026-excessive-agency/)
+- [OWASP agentic supply chain guidance](https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/)
+- [MCP specification security and trust guidance](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2025-06-18/index.mdx)
