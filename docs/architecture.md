@@ -86,6 +86,10 @@ The first verifier uses Z3 to search for a counterexample to each operator-defin
 
 The first persistent memory store accepts only a trusted, payload-bound artifact with known provenance. It encrypts payload bytes with AES-256-GCM under a key supplied outside the SQLite database, authenticates the artifact label and expiry as associated data, and never allows an existing artifact ID to be overwritten. Reads require exact tenant, task and artifact IDs, verify the authenticated ciphertext and content digest, and return the original integrity label with a fixed `data` role. Expired entries are not returned. The store does not promote model output or retrieved text into trusted instructions. The current demo does not expose memory as an MCP tool. Key provisioning and rotation, authenticated ingestion, retention cleanup, rollback protection and safe use of untrusted context by a model are future work. Encryption does not protect against an attacker who controls the key or host process.
 
+## Module 6: WSL2 execution boundary prototype
+
+`WslBubblewrapRunner` runs a trusted, fixed command inside an existing Linux workspace in a named WSL2 distribution. Bubblewrap unshares network, IPC, PID and other supported namespaces, exposes `/usr`, `/bin`, `/lib` and `/lib64` read-only, gives the child a private `/tmp`, clears its environment, and mounts only the configured Linux workspace writable at `/work`. Windows-mounted workspaces are rejected. GNU `timeout` and `prlimit` bound elapsed time, address space and CPU time. On this laptop, a real subprocess verified that `/mnt/c` was absent, a connection attempt to `1.1.1.1:53` failed, and a file written at `/work` appeared in the configured WSL workspace. This is a local sandbox prototype, not a security boundary against WSL kernel vulnerabilities or a malicious same-user process with direct WSL access. It requires Ubuntu/WSL2, Bubblewrap, coreutils and util-linux on Linux, plus a dedicated Linux workspace. The model must never choose the runner command, workspace, WSL distribution, or launcher arguments; a trusted operator must configure those. A real connector must not expose arbitrary host paths or commands.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -112,3 +116,5 @@ The first persistent memory store accepts only a trusted, payload-bound artifact
 - [Z3 official Python guide](https://github.com/microsoft/z3guide/blob/main/website/docs-programming/02%20-%20Z3%20Python/01%20-%20Introduction.md)
 - [OWASP memory and context poisoning guidance](https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/)
 - [Cryptography AES-GCM usage and nonce requirements](https://cryptography.io/en/stable/hazmat/primitives/aead/)
+- [Bubblewrap namespace and mount options](https://github.com/containers/bubblewrap/blob/main/bubblewrap.c)
+- [Microsoft WSL filesystem and Windows-drive integration](https://learn.microsoft.com/en-us/windows/wsl/filesystems)
