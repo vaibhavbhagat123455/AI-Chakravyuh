@@ -26,7 +26,6 @@ def test_task_scoped_action_history_and_reachability(tmp_path: Path) -> None:
     second = first.model_copy(
         update={
             "invocation_id": second_id,
-            "previous_invocation_id": first_id,
             "outcome": "denied",
         }
     )

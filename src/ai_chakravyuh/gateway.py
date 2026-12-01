@@ -22,6 +22,7 @@ from ai_chakravyuh.budget import (
 from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, SignedCapability
 from ai_chakravyuh.contracts import ActionName, Identifier, OpaqueId, StrictModel
 from ai_chakravyuh.flow import DestinationRegistry, OutboundAction, evaluate_outbound_action
+from ai_chakravyuh.graph import GraphAction, SqliteExecutionGraph
 from ai_chakravyuh.provenance import LabeledArtifact
 from ai_chakravyuh.signing import ContractVerifier
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -108,6 +109,7 @@ class ExecutionGateway:
         contract_verifier: ContractVerifier,
         capability_verifier: CapabilityVerifier,
         audit: AuditLedger,
+        graph: SqliteExecutionGraph,
         adapters: Mapping[tuple[str, str, str], ToolAdapter],
     ) -> None:
         self._tenant_id = tenant_id
@@ -120,6 +122,7 @@ class ExecutionGateway:
         self._contract_verifier = contract_verifier
         self._capability_verifier = capability_verifier
         self._audit = audit
+        self._graph = graph
         self._adapters = dict(adapters)
 
     def _record(self, request: AgentToolRequest, kind: str, reason: str, digest: str) -> None:
@@ -193,6 +196,18 @@ class ExecutionGateway:
         )
         self._record(request, "decision", scope.reason.value, scope.request_digest)
         if not scope.allowed:
+            self._graph.record_action(
+                GraphAction(
+                    tenant_id=self._tenant_id,
+                    task_id=request.task_id,
+                    agent_id=self._agent_id,
+                    invocation_id=request.invocation_id,
+                    artifact_id=request.artifact_id,
+                    resource=request.resource,
+                    destination=request.destination,
+                    outcome="denied",
+                )
+            )
             return GatewayResult(decision=scope)
         try:
             self._capability_verifier.verify_outbound(
@@ -226,8 +241,32 @@ class ExecutionGateway:
             raise
         if not decision.allowed:
             self._record(request, "decision", decision.reason.value, decision.request_digest)
+            self._graph.record_action(
+                GraphAction(
+                    tenant_id=self._tenant_id,
+                    task_id=request.task_id,
+                    agent_id=self._agent_id,
+                    invocation_id=request.invocation_id,
+                    artifact_id=request.artifact_id,
+                    resource=request.resource,
+                    destination=request.destination,
+                    outcome="denied",
+                )
+            )
             return GatewayResult(decision=decision)
         self._record(request, "execution_started", "reserved", decision.request_digest)
+        self._graph.record_action(
+            GraphAction(
+                tenant_id=self._tenant_id,
+                task_id=request.task_id,
+                agent_id=self._agent_id,
+                invocation_id=request.invocation_id,
+                artifact_id=request.artifact_id,
+                resource=request.resource,
+                destination=request.destination,
+                outcome="allowed",
+            )
+        )
         try:
             receipt = adapter.execute(request.payload)
         except Exception:

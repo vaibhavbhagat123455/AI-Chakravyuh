@@ -54,7 +54,7 @@ The local budget database also stores task and individual invocation revocations
 
 ## Module 3: temporal execution graph
 
-A local SQLite graph records task, agent, invocation, artifact, resource and destination nodes with `authorizes`, `invokes`, `read_by`, `targets`, `routes_to`, `precedes` and `derives` edges. Every node and edge is keyed by tenant and task. Recursive CTE queries can ask whether a data source reaches a destination or whether one action preceded another. Action outcomes are also stored in sequence for history-aware rules. The current graph is an evidence/query foundation; the gateway does not yet require a graph preflight or atomically couple graph writes to budget reservations.
+A local SQLite graph records task, agent, invocation, artifact, resource and destination nodes with `authorizes`, `invokes`, `read_by`, `targets`, `routes_to`, `precedes` and `derives` edges. Every node and edge is keyed by tenant and task. Recursive CTE queries can ask whether a data source reaches a destination or whether one action preceded another. Action decisions are also stored in sequence for history-aware rules. The synthetic gateway records its decision in the graph before an adapter effect and fails closed if that write fails. It does not yet run a graph-based preflight rule or atomically couple graph writes to budget reservations.
 
 ## Audit integrity
 

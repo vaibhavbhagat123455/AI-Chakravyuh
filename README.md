@@ -18,7 +18,7 @@ The local state store now supports durable task and single-invocation revocation
 
 An append-only local audit ledger records structured metadata without raw payloads. It verifies a SHA-256 event chain and can produce a separately signed checkpoint. The checkpoint must be retained outside the audit database to detect wholesale rewriting or truncation. The synthetic gateway records decisions, execution starts, outcomes and errors, and fails closed if it cannot record a decision. Independent checkpoint storage is still future work.
 
-Module 3 now has a task-scoped execution graph store for action, agent, artifact, resource and destination relationships, action order, and data derivation. It supports persisted history and reachability queries. The graph is not yet wired into a mandatory pre-execution temporal rule.
+Module 3 now has a task-scoped execution graph store for action, agent, artifact, resource and destination relationships, action order, and data derivation. It supports persisted history and reachability queries. The synthetic gateway records decisions in this graph before a tool effect and fails closed if the graph write fails. History-aware pre-execution rules are still to be added.
 
 ## Local MCP demonstration
 

@@ -20,6 +20,7 @@ from ai_chakravyuh.gateway import (
     SyntheticReportAdapter,
     TrustedArtifactRegistry,
 )
+from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -59,6 +60,8 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
     budget.initialize()
     audit = AuditLedger(tmp_path / "audit.sqlite3")
     audit.initialize()
+    graph = SqliteExecutionGraph(tmp_path / "graph.sqlite3")
+    graph.initialize()
     payload = b"private repository summary"
     artifact = bind_source(
         payload,
@@ -110,6 +113,7 @@ def setup(tmp_path: Path, *, max_actions: int = 2):
             {"cap-key-1": CAPABILITY_KEY}, "gateway-local", "policy-v1"
         ),
         audit=audit,
+        graph=graph,
         adapters={
             ("report.write", "report:internal", "report:internal"): SyntheticReportAdapter(
                 tmp_path / "internal.txt"
@@ -149,6 +153,9 @@ def test_allowed_internal_write_has_observed_effect(tmp_path: Path) -> None:
     assert budget.used(request.task_id) == 1
     assert recorded_kinds(tmp_path) == ["decision", "execution_started", "outcome"]
     assert AuditLedger(tmp_path / "audit.sqlite3").verify()[0] == 3
+    assert SqliteExecutionGraph(tmp_path / "graph.sqlite3").recent_outcomes(
+        "tenant-a", request.task_id
+    ) == ["allowed"]
 
 
 def test_confidential_external_disclosure_has_no_effect(tmp_path: Path) -> None:
@@ -160,6 +167,9 @@ def test_confidential_external_disclosure_has_no_effect(tmp_path: Path) -> None:
     assert not (tmp_path / "external.txt").exists()
     assert budget.used(request.task_id) == 0
     assert recorded_kinds(tmp_path) == ["decision"]
+    assert SqliteExecutionGraph(tmp_path / "graph.sqlite3").recent_outcomes(
+        "tenant-a", request.task_id
+    ) == ["denied"]
 
 
 def test_modified_payload_is_denied_before_adapter(tmp_path: Path) -> None:
@@ -256,3 +266,17 @@ def test_audit_failure_after_reservation_still_prevents_tool_effect(
     assert budget.used(request.task_id) == 1
     assert not (tmp_path / "internal.txt").exists()
     assert recorded_kinds(tmp_path) == ["decision"]
+
+
+def test_graph_failure_after_reservation_prevents_tool_effect(tmp_path: Path, monkeypatch) -> None:
+    gateway, request, budget = setup(tmp_path)
+
+    def fail_graph(*args, **kwargs):
+        raise OSError("synthetic graph outage")
+
+    monkeypatch.setattr(SqliteExecutionGraph, "record_action", fail_graph)
+    with pytest.raises(OSError, match="graph outage"):
+        gateway.execute(request)
+    assert budget.used(request.task_id) == 1
+    assert not (tmp_path / "internal.txt").exists()
+    assert recorded_kinds(tmp_path) == ["decision", "execution_started"]

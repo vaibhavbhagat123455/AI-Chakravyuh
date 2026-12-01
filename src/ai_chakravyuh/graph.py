@@ -131,11 +131,20 @@ class SqliteExecutionGraph:
                 ).fetchone()
                 if exists is not None:
                     raise GraphIntegrityError("action invocation already recorded")
-                if checked.previous_invocation_id is not None:
+                previous_invocation_id = checked.previous_invocation_id
+                if previous_invocation_id is None:
+                    latest = connection.execute(
+                        "SELECT invocation_id FROM graph_actions "
+                        "WHERE tenant_id = ? AND task_id = ? ORDER BY sequence DESC LIMIT 1",
+                        (tenant, task),
+                    ).fetchone()
+                    if latest is not None:
+                        previous_invocation_id = UUID(latest[0])
+                if previous_invocation_id is not None:
                     previous = connection.execute(
                         "SELECT 1 FROM graph_nodes WHERE tenant_id = ? AND task_id = ? "
                         "AND kind = 'action' AND value = ?",
-                        (tenant, task, str(checked.previous_invocation_id)),
+                        (tenant, task, str(previous_invocation_id)),
                     ).fetchone()
                     if previous is None:
                         raise GraphIntegrityError("previous action is not in this task")
@@ -172,13 +181,13 @@ class SqliteExecutionGraph:
                         target_kind,
                         target_value,
                     )
-                if checked.previous_invocation_id is not None:
+                if previous_invocation_id is not None:
                     self._edge(
                         connection,
                         tenant,
                         task,
                         "action",
-                        str(checked.previous_invocation_id),
+                        str(previous_invocation_id),
                         "precedes",
                         "action",
                         invocation,

@@ -20,6 +20,7 @@ from ai_chakravyuh.gateway import (
     ExecutionGateway,
     SyntheticReportAdapter,
 )
+from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -64,6 +65,8 @@ def build_demo_server(state_dir: Path) -> MCPServer:
     budget.initialize()
     audit = AuditLedger(state_dir / "audit.sqlite3")
     audit.initialize()
+    graph = SqliteExecutionGraph(state_dir / "graph.sqlite3")
+    graph.initialize()
     artifact = bind_source(
         _SYNTHETIC_CONTENT,
         tenant_id="demo-tenant",
@@ -106,6 +109,7 @@ def build_demo_server(state_dir: Path) -> MCPServer:
             {"demo-cap-key": capability_key}, "demo-gateway", "demo-v1"
         ),
         audit=audit,
+        graph=graph,
         adapters={
             ("report.write", "report:synthetic", "report:internal"): SyntheticReportAdapter(
                 state_dir / "internal_report.txt"
