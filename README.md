@@ -20,7 +20,7 @@ An append-only local audit ledger records structured metadata without raw payloa
 
 ## Development
 
-Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.
+Python 3.11 or newer and `uv` are required; this repository pins Python 3.13 for local development. The official MCP Python SDK is included for the upcoming desktop connector. No paid API or cloud account is needed for the local test suite.
 
 ```sh
 uv sync --extra dev

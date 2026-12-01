@@ -7,9 +7,10 @@ name = "ai-chakravyuh"
 version = "0.1.0"
 description = "A model-agnostic security gateway for tool-using AI agents"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 dependencies = [
+  "mcp>=2,<3",
   "pydantic>=2.11,<3",
 ]
 
