@@ -52,6 +52,10 @@ A trusted issuer may mint a short-lived capability only after the same signed co
 
 The local budget database also stores task and individual invocation revocations. A reservation checks both tables while holding the same `BEGIN IMMEDIATE` write transaction used to count and insert reservations. Thus a completed revocation is ordered before subsequent reservations on this single node. The operator-only revocation methods must remain outside agent-facing tools. A reservation that committed before revocation may already be executing; this mechanism cannot undo that side effect or cancel an in-flight adapter call.
 
+## Module 3: temporal execution graph
+
+A local SQLite graph records task, agent, invocation, artifact, resource and destination nodes with `authorizes`, `invokes`, `read_by`, `targets`, `routes_to`, `precedes` and `derives` edges. Every node and edge is keyed by tenant and task. Recursive CTE queries can ask whether a data source reaches a destination or whether one action preceded another. Action outcomes are also stored in sequence for history-aware rules. The current graph is an evidence/query foundation; the gateway does not yet require a graph preflight or atomically couple graph writes to budget reservations.
+
 ## Audit integrity
 
 The local audit ledger appends structured decision/execution-start/outcome/error metadata with a monotonically increasing sequence, previous hash and SHA-256 event hash. It stores request digests rather than raw payloads. Verification detects modified entries and broken links. A separate HMAC key signs checkpoints of the sequence and head hash; keeping a checkpoint outside the audit database makes truncation or wholesale chain replacement detectable against that checkpoint. A hash chain by itself cannot prove that the first or last record was not removed. The operator must protect and independently retain checkpoint copies. External checkpoint storage is still pending.
@@ -71,3 +75,4 @@ The synthetic gateway records a decision before budget reservation and any tool 
 - [RFC 8725 JWT audience and cross-token confusion guidance](https://datatracker.ietf.org/doc/html/rfc8725)
 - [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
 - [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+- [SQLite recursive graph queries](https://www.sqlite.org/lang_with.html#queries_against_a_graph)
