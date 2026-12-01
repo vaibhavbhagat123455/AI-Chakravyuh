@@ -16,6 +16,8 @@ The synthetic gateway also requires a short-lived, one-invocation capability sig
 
 The local state store now supports durable task and single-invocation revocation. A new reservation checks revocation in the same transaction as its budget update. This stops future synthetic actions after revocation, but does not cancel an adapter call that has already started.
 
+An append-only local audit ledger records structured metadata without raw payloads. It verifies a SHA-256 event chain and can produce a separately signed checkpoint. The checkpoint must be retained outside the audit database to detect wholesale rewriting or truncation. Gateway event integration and independent checkpoint storage are the next steps.
+
 ## Development
 
 Python 3.10 or newer and `uv` are required. No paid API or cloud account is needed for the local test suite.

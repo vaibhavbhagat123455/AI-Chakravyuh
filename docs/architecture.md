@@ -48,6 +48,10 @@ A trusted issuer may mint a short-lived capability only after the same signed co
 
 The local budget database also stores task and individual invocation revocations. A reservation checks both tables while holding the same `BEGIN IMMEDIATE` write transaction used to count and insert reservations. Thus a completed revocation is ordered before subsequent reservations on this single node. The operator-only revocation methods must remain outside agent-facing tools. A reservation that committed before revocation may already be executing; this mechanism cannot undo that side effect or cancel an in-flight adapter call.
 
+## Audit integrity
+
+The local audit ledger appends structured decision/outcome/error metadata with a monotonically increasing sequence, previous hash and SHA-256 event hash. It stores request digests rather than raw payloads. Verification detects modified entries and broken links. A separate HMAC key signs checkpoints of the sequence and head hash; keeping a checkpoint outside the audit database makes truncation or wholesale chain replacement detectable against that checkpoint. A hash chain by itself cannot prove that the first or last record was not removed. The operator must protect and independently retain checkpoint copies. Gateway event integration and external checkpoint storage are still pending.
+
 ## References
 
 - [Pydantic strict validation](https://docs.pydantic.dev/latest/concepts/strict_mode/)
@@ -60,3 +64,4 @@ The local budget database also stores task and individual invocation revocations
 - [Python SQLite transaction control](https://docs.python.org/3/library/sqlite3.html#transaction-control)
 - [RFC 8725 JWT audience and cross-token confusion guidance](https://datatracker.ietf.org/doc/html/rfc8725)
 - [OWASP agent tool least-privilege guidance](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
+- [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
