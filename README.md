@@ -4,23 +4,13 @@ AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using 
 
 ## Current implementation
 
-Module 1, intent-bound authorization, is being built first. Its library validates immutable task contracts, issues and stores them after a trusted approval decision, and evaluates normalized actions against the signed scope. The package does **not** yet authenticate desktop-agent or approver sessions, intercept their tools, or provide an execution gateway. A connected agent is not protected until the relevant resource is reachable only through an enforced adapter.
+The local core includes signed task contracts, strict action and destination scope, task-scoped data labels, request-bound capabilities, durable action budgets and revocation, a task execution graph, and a hash-chained audit ledger. A synthetic gateway checks these controls before a fixed file adapter runs. It records decisions, execution starts, outcomes and errors. An operator-only incident service detects denial bursts and revokes future reservations.
 
-Module 2 now has a conservative provenance core: trusted adapters can bind labels to task-scoped payload digests, and model output inherits all known input labels. Incomplete dependency information is treated as restricted and untrusted. Outbound decisions combine this label with a signed task contract and a versioned destination rule. The gateway that must enforce these decisions before a side effect is future work.
+The tool trust layer uses Ed25519-signed approvals for an exact tool descriptor, server identity, active release and validity window. The gateway verifies its registered adapter descriptor before dispatch. The local demonstration creates ephemeral approvals in the trusted process; it does not yet provide a separate operator approval service, server binary attestation, or a general external MCP client.
 
-A local SQLite action ledger now reserves a slot against the signed action budget before an outbound side effect. It rejects duplicate invocation IDs and stops concurrent requests at the task limit. Actual tool interception and outcome receipts are still to be built.
+The repository also includes a redacted local results dashboard and an eight-case synthetic policy comparison. These show observed behavior of the current demo. They do not establish resistance to real prompt injection or production readiness.
 
-A first synthetic execution gateway now loads the signed task and registered artifact from trusted state, normalizes the agent request, checks policy and budget, and writes through a fixed report adapter. It demonstrates real allowed and denied file effects locally. Desktop MCP connectivity, authenticated sessions, durable outcome receipts, and real resource adapters remain future work.
-
-The synthetic gateway also requires a short-lived, one-invocation capability signed by a separate trusted issuer. The token binds the gateway audience, task, principals, exact action and target, artifact, policy version, and request digest. Reusing its invocation ID is denied by the durable budget ledger.
-
-The local state store now supports durable task and single-invocation revocation. A new reservation checks revocation in the same transaction as its budget update. This stops future synthetic actions after revocation, but does not cancel an adapter call that has already started. A separate artifact repository persists trusted labels and payload digests without storing raw content.
-
-An append-only local audit ledger records structured metadata without raw payloads. It verifies a SHA-256 event chain and can produce a separately signed checkpoint. The checkpoint must be retained outside the audit database to detect wholesale rewriting or truncation. The synthetic gateway records decisions, execution starts, outcomes and errors, and fails closed if it cannot record a decision. Independent checkpoint storage is still future work.
-
-Module 3 now has a task-scoped execution graph store for action, agent, artifact, resource and destination relationships, action order, and data derivation. It supports persisted history and reachability queries. The synthetic gateway records decisions in this graph before a tool effect and fails closed if the graph write fails. History-aware pre-execution rules are still to be added.
-
-A rule-based incident service can detect three distinct denied invocations within five minutes and revoke the task for future reservations. It is operator-only for now: the synthetic MCP endpoint does not expose containment, because unauthenticated callers must not be able to shut down another task by sending deliberate denials.
+**Current boundary:** Only calls routed through this gateway are checked. Codex, Kimi, Antigravity, and ChatGPT Desktop may have their own terminal, browser, file and MCP tools that bypass it. There are no authenticated desktop or approver sessions, secure hostile-code sandbox, credential broker, real account adapters, or host-level containment yet. Do not use this prototype to protect real credentials or private data.
 
 ## Local MCP demonstration
 

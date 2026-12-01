@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp.server import MCPServer
 
 from ai_chakravyuh.artifact_store import SqliteArtifactRepository
@@ -17,6 +18,7 @@ from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContrac
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.gateway import (
     AgentToolRequest,
+    ApprovedToolBinding,
     ExecutionGateway,
     SyntheticReportAdapter,
 )
@@ -24,6 +26,12 @@ from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
+from ai_chakravyuh.tool_trust import (
+    ToolManifest,
+    ToolTrustVerifier,
+    TrustedToolApprover,
+    descriptor_digest,
+)
 
 _SYNTHETIC_CONTENT = b"Synthetic private repository review: dependency updates recommended."
 
@@ -96,6 +104,29 @@ def build_demo_server(state_dir: Path) -> MCPServer:
     issuer = TrustedCapabilityIssuer(
         "demo-cap-key", capability_key, contract_verifier, "demo-gateway"
     )
+    tool_key = Ed25519PrivateKey.generate()
+    tool_approver = TrustedToolApprover("demo-tool-key", tool_key)
+
+    def binding(name: str, output: Path) -> ApprovedToolBinding:
+        descriptor = {
+            "name": name,
+            "description": "Write the fixed synthetic report",
+            "inputSchema": {"type": "object", "properties": {}},
+        }
+        approval = tool_approver.sign(
+            ToolManifest(
+                server_id="demo-synthetic-server",
+                tool_name=name,
+                release_id="v1",
+                descriptor_sha256=descriptor_digest(descriptor),
+                approved_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        return ApprovedToolBinding(
+            SyntheticReportAdapter(output), "demo-synthetic-server", descriptor, approval
+        )
+
     gateway = ExecutionGateway(
         tenant_id="demo-tenant",
         user_id="demo-user",
@@ -110,12 +141,19 @@ def build_demo_server(state_dir: Path) -> MCPServer:
         ),
         audit=audit,
         graph=graph,
+        tool_trust=ToolTrustVerifier(
+            {"demo-tool-key": tool_key.public_key()},
+            {
+                ("demo-synthetic-server", "write_internal"): "v1",
+                ("demo-synthetic-server", "write_external"): "v1",
+            },
+        ),
         adapters={
-            ("report.write", "report:synthetic", "report:internal"): SyntheticReportAdapter(
-                state_dir / "internal_report.txt"
+            ("report.write", "report:synthetic", "report:internal"): binding(
+                "write_internal", state_dir / "internal_report.txt"
             ),
-            ("report.write", "report:synthetic", "web:external"): SyntheticReportAdapter(
-                state_dir / "blocked_external.txt"
+            ("report.write", "report:synthetic", "web:external"): binding(
+                "write_external", state_dir / "blocked_external.txt"
             ),
         },
     )

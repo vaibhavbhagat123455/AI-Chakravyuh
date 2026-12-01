@@ -3,9 +3,10 @@
 import hashlib
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from pydantic import Field
@@ -26,6 +27,7 @@ from ai_chakravyuh.graph import GraphAction, SqliteExecutionGraph
 from ai_chakravyuh.provenance import LabeledArtifact
 from ai_chakravyuh.signing import ContractVerifier
 from ai_chakravyuh.storage import SqliteContractRepository
+from ai_chakravyuh.tool_trust import SignedToolManifest, ToolTrustError, ToolTrustVerifier
 
 
 class GatewayConfigurationError(Exception):
@@ -56,6 +58,16 @@ class GatewayResult(StrictModel):
 
 class ToolAdapter(Protocol):
     def execute(self, payload: bytes) -> str: ...
+
+
+@dataclass(frozen=True)
+class ApprovedToolBinding:
+    """Trusted operator registration; never constructed from an agent request."""
+
+    adapter: ToolAdapter
+    server_id: str
+    descriptor: Mapping[str, Any]
+    approval: SignedToolManifest
 
 
 class ArtifactLookup(Protocol):
@@ -110,7 +122,8 @@ class ExecutionGateway:
         capability_verifier: CapabilityVerifier,
         audit: AuditLedger,
         graph: SqliteExecutionGraph,
-        adapters: Mapping[tuple[str, str, str], ToolAdapter],
+        tool_trust: ToolTrustVerifier,
+        adapters: Mapping[tuple[str, str, str], ApprovedToolBinding],
     ) -> None:
         self._tenant_id = tenant_id
         self._user_id = user_id
@@ -123,6 +136,7 @@ class ExecutionGateway:
         self._capability_verifier = capability_verifier
         self._audit = audit
         self._graph = graph
+        self._tool_trust = tool_trust
         self._adapters = dict(adapters)
 
     def _record(self, request: AgentToolRequest, kind: str, reason: str, digest: str) -> None:
@@ -174,10 +188,17 @@ class ExecutionGateway:
         if artifact is None:
             self._record(request, "error", "artifact_not_registered", fallback_digest)
             raise GatewayRequestError("artifact is not registered")
-        adapter = self._adapters.get((request.action, request.resource, request.destination))
-        if adapter is None:
+        binding = self._adapters.get((request.action, request.resource, request.destination))
+        if binding is None:
             self._record(request, "error", "tool_not_registered", fallback_digest)
             raise GatewayRequestError("tool action is not registered")
+        try:
+            self._tool_trust.verify(
+                binding.approval, server_id=binding.server_id, descriptor=binding.descriptor
+            )
+        except ToolTrustError:
+            self._record(request, "error", "tool_approval_rejected", fallback_digest)
+            raise
         action = OutboundAction(
             tenant_id=self._tenant_id,
             user_id=self._user_id,
@@ -268,7 +289,7 @@ class ExecutionGateway:
             )
         )
         try:
-            receipt = adapter.execute(request.payload)
+            receipt = binding.adapter.execute(request.payload)
         except Exception:
             self._record(request, "error", "adapter_failed", decision.request_digest)
             raise
