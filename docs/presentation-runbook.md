@@ -49,6 +49,16 @@ Use a new filename each time. The tool refuses overwrites and a stale preflight.
 
 Call `workspace_security_status`, then `save_untrusted_note` with a small, harmless note. Save returns an artifact ID without echoing the text. Call `recall_untrusted_note` with that ID in the same task, then `workspace_security_evidence`. The recall returns the note with `integrity: untrusted` and `role: data`; the evidence records only digests and decisions. Task revocation blocks later saves and recalls. Restarting the server creates a new task that cannot recall the old note. The desktop route was exercised on this laptop: save and recall were allowed, and the 91-event audit chain verified. Expired encrypted notes are removed on a later server start after authentication; this cleanup has local tests but has not yet been observed against an expired live desktop note.
 
+## 6. Show one real model behind the gateway
+
+Store the OpenRouter key using the hidden terminal prompt in [controlled agent setup](controlled-agent.md). Never paste it into a slide, chat, or command argument. The runner uses only an explicit free model ID, gives it the public reference reader, and issues a `web.read`-only signed task:
+
+```powershell
+$env:AI_CHAKRAVYUH_WORKSPACE_ROOT='C:\Users\Bhagat\AI-Chakravyuh-Workspace'; uv run --locked python -m ai_chakravyuh.controlled_agent 'Use the public Python robots.txt reference and summarize what paths are disallowed.'
+```
+
+Check `tool_attempts` for `read_web_reference`, `gateway_audit_integrity: verified`, and the evidence directory. Verify the saved bundle with the repository-pinned public key using the command in [controlled agent setup](controlled-agent.md). The first live run on this laptop passed with 114 audit events. This does not extend enforcement to other desktop tools or prove answer correctness.
+
 ## Optional private GitHub README read
 
 The private GitHub route is available when a one-repository `Contents: Read-only` token is stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. It was verified on this laptop with the actual private repository and returned only the `README.md` byte count and hash. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:

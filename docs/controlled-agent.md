@@ -17,12 +17,18 @@ uv run --locked python -m ai_chakravyuh.credential_admin revoke --credential-id 
 The runner needs `AI_CHAKRAVYUH_WORKSPACE_ROOT` set to an existing directory. For this laptop's project workspace:
 
 ```powershell
-$env:AI_CHAKRAVYUH_WORKSPACE_ROOT='D:\Engineering Vaibhav Bhagat\5th Sem Hackathons\AI Chakravyuh'; uv run --locked python -m ai_chakravyuh.controlled_agent 'Summarize the public Python robots.txt rules.'
+$env:AI_CHAKRAVYUH_WORKSPACE_ROOT='C:\Users\Bhagat\AI-Chakravyuh-Workspace'; uv run --locked python -m ai_chakravyuh.controlled_agent 'Use the public Python robots.txt reference and summarize what paths are disallowed.'
 ```
 
 Use only public questions. The question and fetched public text leave this laptop for OpenRouter and its selected NVIDIA provider. The runner defaults to `nvidia/nemotron-3-ultra-550b-a55b:free` and rejects model IDs without the explicit `:free` suffix. OpenRouter says this variant has zero model price; free usage is limited to 20 requests per minute and 50 per day on an unfunded account, and failed attempts count. The runner does not select or upgrade an account plan, add credits, or enable paid server tools. Availability and limits may change. NVIDIA's free endpoint says not to submit confidential or personal information and that requests may be logged for security and product improvement.
 
 The result includes the answer, every model-requested tool name and runner/gateway decision, and whether the workspace audit verified. A successful run also writes `results.json`, `evidence.json`, `attestation.json`, and `public-key.hex` under the reported evidence directory. The Ed25519 attestation binds the exact result and audit bundle; the runner refuses to use a different public key from this repository's presentation pin. The result does not include the API key. The runner has a narrow tool surface, but it is a local process without OS isolation. It cannot attest to ChatGPT Desktop, Codex, Kimi, or Antigravity calls outside this runner. Prompt injection can still distort the answer; the security claim here is restricted tool execution, not answer correctness.
+
+On 2 December 2026, this laptop completed a live run using the exact free Nemotron model. The model called `read_web_reference` for `python-robots`; the gateway allowed that read, and `workspace_security_evidence` verified. The standalone verifier authenticated the result and 114-event audit bundle against `docs/evidence-public-key.hex`. This is one observed run, not a model reliability estimate or an attack benchmark. To verify its saved files independently:
+
+```powershell
+$run=Join-Path $env:LOCALAPPDATA 'AI-Chakravyuh\workspace-state\runs\1f051bcbe49940238bdc5afadfd10d15'; uv run --locked python -m ai_chakravyuh.public_evidence --bundle (Join-Path $run 'evidence.json') --results (Join-Path $run 'results.json') --attestation (Join-Path $run 'attestation.json') --public-key 'docs\evidence-public-key.hex'
+```
 
 ## Source checks
 
