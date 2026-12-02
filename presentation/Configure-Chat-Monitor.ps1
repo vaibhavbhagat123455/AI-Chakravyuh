@@ -9,6 +9,10 @@ $policy = [ordered]@{
     allowed_tool_names = @(
         'mcp__ai_chakravyuh_workspace__workspace_security_status'
         'mcp__ai_chakravyuh_workspace__read_web_reference'
+        'mcp__ai_chakravyuh_workspace__inspect_document'
+        'mcp__ai_chakravyuh_workspace__save_untrusted_note'
+        'mcp__ai_chakravyuh_workspace__recall_untrusted_note'
+        'mcp__ai_chakravyuh_workspace__create_workspace_file'
         'mcp__ai_chakravyuh_workspace__workspace_security_evidence'
         'mcp__ai_chakravyuh_workspace__workspace_codex_hook_evidence'
     )
