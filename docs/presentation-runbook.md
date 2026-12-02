@@ -1,0 +1,51 @@
+# Real-resource presentation runbook
+
+Run these from PowerShell in `D:\Engineering Vaibhav Bhagat\5th Sem Hackathons\AI Chakravyuh`. The commands use the existing workspace at `C:\Users\Bhagat\AI-Chakravyuh-Workspace` and Ubuntu WSL2 setup on this laptop. This is a controlled local demonstration of the gateway path. Keep the desktop hook disabled during development; enabling its exact allowlist is a separate host coverage test.
+
+## 1. Verify the environment
+
+```powershell
+uv run --locked python -m ai_chakravyuh.doctor
+uv run --locked python -m ai_chakravyuh.hook_doctor
+```
+
+The hook doctor checks the saved policy with fixtures and does not enable hooks. A passing result does not establish desktop coverage.
+
+## 2. Run real gateway checks
+
+```powershell
+uv run --locked python -m ai_chakravyuh.real_run --source README.md --workspace 'C:\Users\Bhagat\AI-Chakravyuh-Workspace' --distribution Ubuntu --linux-workspace /home/vaibhav_bhagat/ai-chakravyuh-sandbox
+```
+
+The command creates a new `runs\<run-id>` directory under `%LOCALAPPDATA%\AI-Chakravyuh\workspace-state`. It fetches the actual Python.org robots.txt through the catalog, inspects the real README in WSL/Bubblewrap, denies a noncatalog URL and a path escape, revokes its own task, and exports the full audit chain. Check `all_passed: true` and exit code 0. A failed check or unavailable network/WSL must be reported as a failure.
+
+## 3. Verify the saved files independently
+
+Replace `<run-id>` with the directory printed by the preceding command:
+
+```powershell
+uv run --locked python -m ai_chakravyuh.public_evidence --bundle "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\evidence.json" --results "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\results.json" --attestation "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\attestation.json" --public-key "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\public-key.hex"
+```
+
+This verifier needs no private key or live server. The public key must be compared with a fingerprint retained through an independent trusted channel; a key delivered beside evidence alone does not prove the signer. The saved dashboard is a task-scoped view for discussion, while the signed evidence and results are the items to verify.
+
+```powershell
+Start-Process "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\dashboard.html"
+```
+
+## 4. Show an allowed real write, if desired
+
+The desktop's MCP form has returned a decline without displaying a prompt on this laptop. The separately verified terminal client lets the operator inspect the exact file proposal and type `APPROVE`:
+
+```powershell
+uv run --locked python -m ai_chakravyuh.operator_write --source README.md --filename presentation-review-01.md --workspace 'C:\Users\Bhagat\AI-Chakravyuh-Workspace'
+```
+
+Use a new filename each time. The tool refuses overwrites and a stale preflight. The terminal is not an independently authenticated approver against another process under the same Windows user.
+
+## Claims to make accurately
+
+- Demonstrated: exact gateway routes, real public HTTPS read, real local document inspection in WSL, real create-only workspace write after terminal approval, path and catalog denial, task revocation, audit integrity, public evidence signature.
+- Not demonstrated: complete protection of ChatGPT or Codex desktop, arbitrary browser/search visibility, private GitHub access, Kimi or Antigravity enforcement, general hostile-code isolation, official attack-benchmark performance, enterprise operator identity.
+
+The remaining module-level work is tracked in [implementation status](implementation-status.md).
