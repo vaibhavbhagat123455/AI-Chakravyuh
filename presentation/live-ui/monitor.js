@@ -24,7 +24,7 @@ function eventCopy(event) {
   if (event.reason === 'allowed') return ['Gateway allowed action', 'Policy and capability checks passed'];
   if (event.reason === 'executed') return ['Action executed', 'Gateway recorded the outcome'];
   if (event.reason === 'reference_not_allowed') return ['Gateway denied reference', 'Reference is outside the approved catalog'];
-  if (event.reason === 'adapter_failed') return ['Gateway rejected write', 'Path validation failed before a write receipt'];
+  if (event.reason === 'adapter_failed') return ['Gateway adapter rejected request', 'No successful execution receipt recorded'];
   if (event.kind === 'decision' || event.kind === 'error') return ['Gateway denial recorded', event.reason.replaceAll('_', ' ')];
   return [event.kind.replaceAll('_', ' '), event.reason.replaceAll('_', ' ')];
 }
@@ -136,14 +136,64 @@ function render(state) {
   updateRows(events);
   renderWorkflow(state);
 }
+const welcomeScreen = document.getElementById('welcome-screen');
+const dashboard = document.getElementById('live-dashboard');
+const returnButton = document.getElementById('show-welcome');
+const welcomeConnection = document.getElementById('welcome-connection');
+let previousEvents = null;
+let transitionTimer;
+function showDashboard() {
+  if (welcomeScreen.hidden || welcomeScreen.classList.contains('leaving')) return;
+  welcomeScreen.classList.add('leaving');
+  window.dispatchEvent(new CustomEvent('chakravyuh:view', {detail: 'dashboard'}));
+  transitionTimer = setTimeout(() => {
+    welcomeScreen.hidden = true;
+    welcomeScreen.classList.remove('leaving');
+    dashboard.hidden = false;
+    dashboard.classList.add('entering');
+    returnButton.hidden = false;
+    const title = dashboard.querySelector('h1');
+    title.tabIndex = -1;
+    title.focus({preventScroll: true});
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 550);
+}
+document.getElementById('open-dashboard').addEventListener('click', showDashboard);
+returnButton.addEventListener('click', () => {
+  clearTimeout(transitionTimer);
+  dashboard.hidden = true;
+  dashboard.classList.remove('entering');
+  welcomeScreen.hidden = false;
+  welcomeScreen.classList.remove('leaving');
+  returnButton.hidden = true;
+  previousEvents = null;
+  window.dispatchEvent(new CustomEvent('chakravyuh:view', {detail: 'welcome'}));
+  document.getElementById('open-dashboard').focus({preventScroll: true});
+  window.scrollTo({top: 0, behavior: 'instant'});
+});
+function observeActivity(state) {
+  const events = state.timeline;
+  const newGatewayActivity = previousEvents !== null && events.some(event =>
+    !previousEvents.has(eventKey(event)) &&
+    (event.source === 'Gateway' || event.source === 'Codex hook' &&
+      event.reason.startsWith('codex_tool_allowed_mcp__ai_chakravyuh_workspace__')));
+  previousEvents = new Set(events.map(eventKey));
+  if (newGatewayActivity) showDashboard();
+  welcomeConnection.classList.remove('offline');
+  welcomeConnection.textContent = 'Monitor connected · waiting for new gateway activity';
+}
 async function refresh() {
   try {
     const response = await fetch('/api/monitor', {cache:'no-store'});
     if (!response.ok) throw new Error('monitor unavailable');
-    render(await response.json());
+    const state = await response.json();
+    render(state);
+    observeActivity(state);
   } catch (_) {
     badge.className = 'connection-badge failed';
     badge.querySelector('span').textContent = 'Connection lost';
+    welcomeConnection.classList.add('offline');
+    welcomeConnection.textContent = 'Monitor offline — reopen Start-Chat-Monitor.cmd';
   }
 }
 refresh();

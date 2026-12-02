@@ -29,6 +29,17 @@ _FILES = {
     "/static/demo.js": (_STATIC / "demo.js", "text/javascript; charset=utf-8"),
     "/static/monitor.css": (_STATIC / "monitor.css", "text/css; charset=utf-8"),
     "/static/monitor.js": (_STATIC / "monitor.js", "text/javascript; charset=utf-8"),
+    "/static/welcome.css": (_STATIC / "welcome.css", "text/css; charset=utf-8"),
+    "/static/welcome-3d.js": (_STATIC / "welcome-3d.js", "text/javascript; charset=utf-8"),
+    "/static/vendor/three.module.min.js": (
+        _STATIC / "vendor" / "three.module.min.js",
+        "text/javascript; charset=utf-8",
+    ),
+    "/static/vendor/three.core.min.js": (
+        _STATIC / "vendor" / "three.core.min.js",
+        "text/javascript; charset=utf-8",
+    ),
+    "/assets/security-core-reference.png": (_ASSETS / "security-core-reference.png", "image/png"),
     "/assets/threat-gateway.png": (_ASSETS / "threat-gateway.png", "image/png"),
     "/assets/demo-journey.png": (_ASSETS / "demo-journey.png", "image/png"),
     "/assets/evidence-chain.png": (_ASSETS / "evidence-chain.png", "image/png"),

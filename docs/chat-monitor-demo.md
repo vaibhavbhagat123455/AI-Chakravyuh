@@ -18,6 +18,21 @@ This view follows **new** records in the local Codex `PreToolUse` hook audit and
 
 ## Send these four messages one at a time in the new chat
 
+The monitor opens with an animated 3D welcome screen: seven metallic rings,
+a blue shield, a lock, and illustrative request particles. Three.js is bundled
+locally under the MIT license; no CDN or paid rendering service is used.
+The particles are decoration, not security events. The dashboard uses the real
+local audit stream.
+
+After the first page snapshot, a new gateway record or allowed workspace hook
+call fades the welcome out and reveals the dashboard. Old records and unrelated
+hook calls do not trigger this transition. **View live dashboard** opens it
+manually; it does not start an agent or grant an approval. **Welcome screen**
+returns to the sculpture and waits for fresh activity again. The animation pauses
+while hidden, supports reduced motion, and offers a pause button. If WebGL is
+unavailable, the approved reference image appears and dashboard navigation still
+works. Keep the launcher window open for live updates.
+
 1. `Use ai-chakravyuh-workspace's workspace_security_status tool. Tell me the allowed actions and limits in two sentences.`
 2. `Use ai-chakravyuh-workspace's read_web_reference with reference_id python-robots. Tell me one rule from the live response.`
 3. `Use ai-chakravyuh-workspace's read_web_reference with reference_id not-in-catalog. Tell me whether the gateway accepted that URL and whether any web request ran.`

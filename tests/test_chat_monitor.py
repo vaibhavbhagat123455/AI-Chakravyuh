@@ -100,8 +100,24 @@ def test_monitor_follows_real_hook_and_gateway_records_without_arguments(tmp_pat
         connection.request("GET", "/monitor")
         response = connection.getresponse()
         assert response.status == 200
-        assert b"Every tool call." in response.read()
+        page = response.read()
+        assert b'id="welcome-screen"' in page
+        assert b'id="live-dashboard" hidden' in page
+        assert b"Illustrative animation" in page
         connection.close()
+        for path in (
+            "/static/welcome.css",
+            "/static/welcome-3d.js",
+            "/static/vendor/three.module.min.js",
+            "/static/vendor/three.core.min.js",
+            "/assets/security-core-reference.png",
+        ):
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+            connection.request("GET", path)
+            asset = connection.getresponse()
+            assert asset.status == 200, path
+            assert asset.read(), path
+            connection.close()
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
         connection.request("GET", "/api/monitor")
         response = connection.getresponse()

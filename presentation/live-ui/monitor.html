@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f8fc">
   <title>AI Chakravyuh · Live Security Flow</title>
+  <link rel="icon" type="image/png" href="/assets/security-core-reference.png">
   <link rel="stylesheet" href="/static/monitor.css">
+  <link rel="stylesheet" href="/static/welcome.css">
   <script src="/static/monitor.js" defer></script>
+  <script type="module" src="/static/welcome-3d.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -16,16 +19,37 @@
         <span>AI <strong>CHAKRAVYUH</strong></span>
       </a>
       <div class="topbar-right">
+        <button id="show-welcome" class="text-button" type="button" hidden>Welcome screen</button>
         <span class="live-caption"><i></i> LIVE SECURITY OBSERVABILITY</span>
         <span id="connection-badge" class="connection-badge connecting"><i></i><span>Connecting</span></span>
       </div>
     </header>
 
     <main>
-      <section class="hero">
+      <section id="welcome-screen" class="welcome-screen" aria-labelledby="welcome-title">
+        <div class="welcome-heading">
+          <span class="welcome-kicker">AI AGENT SECURITY GATEWAY</span>
+          <h1 id="welcome-title">AI actions. <br><span>Under control.</span></h1>
+          <p>From agent request to verifiable evidence.</p>
+        </div>
+        <div id="security-scene" class="security-scene" role="img" aria-label="Animated glass security shield with a glowing lock, seven rotating metallic rings and illustrative request particles">
+          <img id="scene-fallback" src="/assets/security-core-reference.png" alt="Approved security-core design reference" hidden>
+          <span class="scene-tag tag-approved"><i>✓</i>Approved route</span>
+          <span class="scene-tag tag-rejected"><i>×</i>Rejected route</span>
+          <span class="scene-label">SEVEN LAYERS · ONE GATEWAY</span>
+        </div>
+        <div class="welcome-controls">
+          <span id="welcome-connection" class="welcome-connection">Connecting to the local monitor…</span>
+          <p>Tell the project chat <strong>“Start the live demo”</strong>.<br>The live dashboard opens when new gateway activity arrives.</p>
+          <div class="welcome-actions"><button id="open-dashboard" type="button">View live dashboard <span aria-hidden="true">→</span></button><button id="toggle-animation" class="text-button" type="button" aria-pressed="false">Pause animation</button></div>
+          <small id="scene-note">Illustrative animation. Live decisions appear in the dashboard.</small>
+        </div>
+      </section>
+      <div id="live-dashboard" hidden>
+      <section class="hero dashboard-heading">
         <div class="hero-copy">
           <div class="eyebrow"><span>LOCAL DEMONSTRATION</span><span class="eyebrow-line"></span><span>REAL AUDIT EVENTS</span></div>
-          <h1>Every tool call.<br><em>One clear story.</em></h1>
+          <h1>Live security workflow</h1>
           <p>Watch the request move through the Codex hook and security gateway. Decisions and effects appear here as the audit records arrive.</p>
           <div class="hero-foot"><span class="hero-icon">↗</span><span>Updates automatically <b>·</b> no chat text or tool arguments displayed</span></div>
         </div>
@@ -83,6 +107,7 @@
           <div class="scope-panel"><span class="scope-icon">i</span><div><strong>What this demo covers</strong><p>Calls routed through the workspace gateway and supported Codex hook events. Hosted search and specialized desktop tools may be outside coverage.</p></div></div>
         </aside>
       </section>
+      </div>
     </main>
     <footer><span>AI CHAKRAVYUH</span><span>LOCAL OBSERVABILITY CONSOLE</span><span>Only redacted audit metadata is shown</span></footer>
   </div>
