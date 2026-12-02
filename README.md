@@ -101,6 +101,16 @@ Run `uv run --locked python -m ai_chakravyuh.evaluation` for a deterministic eig
 
 ## Development
 
+### Real presentation run
+
+Run the following from this laptop's repository to exercise actual resources and save evidence:
+
+```text
+uv run --locked python -m ai_chakravyuh.real_run --source README.md --workspace "C:\Users\Bhagat\AI-Chakravyuh-Workspace" --distribution Ubuntu --linux-workspace /home/vaibhav_bhagat/ai-chakravyuh-sandbox
+```
+
+This retrieves the actual Python.org robots.txt, inspects the selected real document in WSL/Bubblewrap, rejects a noncatalog URL and a path escape, revokes only the task it just created, and verifies signed evidence. It never automatically approves a file write. Each run writes metadata-only `results.json`, `evidence.json` and `dashboard.html` to a unique directory under the workspace state's `runs` folder. A failed check produces a nonzero exit code and must not be presented as success. Network or WSL availability is required. The dashboard shows recent shared history while the results file identifies this run's task. This is a real gateway control demonstration, not a general prompt-injection benchmark or a full-desktop protection claim. The separately verified operator approval flow remains the way to demonstrate an allowed real file creation.
+
 ### Operator task containment
 
 `uv run --locked python -m ai_chakravyuh.task_control list` shows the latest 100 stored workspace tasks, expiry, reserved-action counts and revocation state. This is stored metadata, not independent signature verification: session signing keys live in the server process. To block an exact task, run `uv run --locked python -m ai_chakravyuh.task_control revoke --task-id <UUID>` using the ID returned by `workspace_security_status`. Revocation persists in the budget database and blocks future reservations by an already-running server. Status now reports `revoked` and `used_actions`.

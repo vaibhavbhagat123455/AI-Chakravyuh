@@ -22,7 +22,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 
 from ai_chakravyuh.artifact_store import SqliteArtifactRepository
 from ai_chakravyuh.audit import AuditEvent, AuditLedger
-from ai_chakravyuh.budget import ActionBudgetStore
+from ai_chakravyuh.budget import (
+    ActionBudgetStore,
+    BudgetExhaustedError,
+    RevokedInvocationError,
+    RevokedTaskError,
+)
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.document_inspection import DocumentInspectionAdapter
@@ -396,7 +401,13 @@ def build_workspace_server(
                     payload=payload,
                 )
             )
-        except (SandboxPolicyError, SandboxUnavailableError) as exc:
+        except (
+            SandboxPolicyError,
+            SandboxUnavailableError,
+            BudgetExhaustedError,
+            RevokedTaskError,
+            RevokedInvocationError,
+        ) as exc:
             raise ToolError(str(exc)) from None
         return {
             "allowed": result.decision.allowed,
@@ -447,7 +458,12 @@ def build_workspace_server(
                     payload=b"",
                 )
             )
-        except WebReferenceError as exc:
+        except (
+            WebReferenceError,
+            BudgetExhaustedError,
+            RevokedTaskError,
+            RevokedInvocationError,
+        ) as exc:
             raise ToolError(str(exc)) from None
         if not result.decision.allowed or result.output is None:
             return {"allowed": False, "reason": result.decision.reason.value}
@@ -551,7 +567,12 @@ def build_workspace_server(
                     payload=payload,
                 )
             )
-        except WorkspaceWriteError as exc:
+        except (
+            WorkspaceWriteError,
+            BudgetExhaustedError,
+            RevokedTaskError,
+            RevokedInvocationError,
+        ) as exc:
             raise ToolError(str(exc)) from None
         return {
             "allowed": result.decision.allowed,
