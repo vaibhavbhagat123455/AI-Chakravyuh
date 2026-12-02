@@ -40,3 +40,17 @@ def test_independent_key_verifies_bundle_and_rejects_replacement(tmp_path):
     altered_attestation["signature"] = "A" + altered_attestation["signature"][1:]
     with pytest.raises(AuditIntegrityError):
         verify_public(bundle, json.dumps(altered_attestation).encode(), public_key)
+
+
+def test_run_results_are_bound_to_evidence(tmp_path):
+    audit = AuditLedger(tmp_path / "audit.sqlite3")
+    audit.initialize()
+    bundle = export_evidence(audit, "local-hmac", b"a" * 32)
+    seed = Ed25519PrivateKey.generate().private_bytes_raw()
+    result = b'{"all_passed":true}'
+    attestation, key = attest(bundle, seed, result)
+    assert verify_public(bundle, attestation, key, result).checkpoint.sequence == 0
+    with pytest.raises(AuditIntegrityError, match="required"):
+        verify_public(bundle, attestation, key)
+    with pytest.raises(AuditIntegrityError, match="differ"):
+        verify_public(bundle, attestation, key, b'{"all_passed":false}')

@@ -115,16 +115,18 @@ async def run_real(source: Path, workspace: Path, state: Path, distribution: str
     }
     output = state / "runs" / run_id
     output.mkdir(parents=True, exist_ok=False)
-    (output / "evidence.json").write_text(bundle, encoding="utf-8")
+    bundle_bytes = bundle.encode("utf-8")
+    results_bytes = json.dumps(summary, indent=2).encode("utf-8")
+    (output / "evidence.json").write_bytes(bundle_bytes)
+    (output / "results.json").write_bytes(results_bytes)
     if os.name == "nt":
         seed = WindowsDpapiKeyStore(
             state / "public-evidence-key.dpapi", "public-evidence-signing"
         ).load_or_create()
-        attestation, public_key = attest(bundle.encode(), seed)
-        verify_public(bundle.encode(), attestation, public_key)
+        attestation, public_key = attest(bundle_bytes, seed, results_bytes)
+        verify_public(bundle_bytes, attestation, public_key, results_bytes)
         (output / "attestation.json").write_bytes(attestation)
         (output / "public-key.hex").write_text(public_key.hex() + "\n", encoding="ascii")
-    (output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     render_dashboard(state, output / "dashboard.html", workspace=True, task_id=task_id)
     return summary, output
 

@@ -60,5 +60,6 @@ async def test_real_run_reports_failures_and_exports_only_metadata(
             (output / "evidence.json").read_bytes(),
             (output / "attestation.json").read_bytes(),
             bytes.fromhex((output / "public-key.hex").read_text().strip()),
+            (output / "results.json").read_bytes(),
         )
         assert verified.checkpoint.sequence == len(verified.records)
