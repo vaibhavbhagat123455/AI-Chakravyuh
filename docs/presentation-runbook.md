@@ -45,6 +45,10 @@ uv run --locked python -m ai_chakravyuh.operator_write --source README.md --file
 
 Use a new filename each time. The tool refuses overwrites and a stale preflight. The terminal is not an independently authenticated approver against another process under the same Windows user.
 
+## 5. Show encrypted task memory after desktop reload
+
+Call `workspace_security_status`, then `save_untrusted_note` with a small, harmless note. Save returns an artifact ID without echoing the text. Call `recall_untrusted_note` with that ID in the same task, then `workspace_security_evidence`. The recall returns the note with `integrity: untrusted` and `role: data`; the evidence records only digests and decisions. Task revocation blocks later saves and recalls. Restarting the server creates a new task that cannot recall the old note. The MCP route passed local client tests, but it has not yet been rediscovered and exercised through this desktop host after the code change.
+
 ## Optional private GitHub README read
 
 The private GitHub route is available when a one-repository `Contents: Read-only` token is stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. It was verified on this laptop with the actual private repository and returned only the `README.md` byte count and hash. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:
@@ -53,11 +57,11 @@ The private GitHub route is available when a one-repository `Contents: Read-only
 uv run --locked python -m ai_chakravyuh.credential_admin store --credential-id github-readonly --tenant-id local-tenant --action github.read --resource "github:vaibhavbhagat123455/AI-Chakravyuh:README.md"
 ```
 
-At the hidden `Credential` prompt, paste the token and press Enter. Never put it in chat or a command argument. The command reports only whether storage succeeded. After the desktop MCP connection reloads, call `workspace_security_status` and then `read_private_repo_readme`. The desktop tool discovery remains to be checked separately; a successful direct MCP run does not prove another client or tool path is mediated.
+At the hidden `Credential` prompt, paste the token and press Enter. Never put it in chat or a command argument. The command reports only whether storage succeeded. After the desktop MCP connection reloads, call `workspace_security_status` and then `read_private_repo_readme`. Both desktop discovery and the fixed read succeeded on this laptop; other client and tool paths remain outside this evidence.
 
 ## Claims to make accurately
 
-- Demonstrated: exact gateway routes, real public HTTPS read, real local document inspection in WSL, real create-only workspace write after terminal approval, path and catalog denial, task revocation, audit integrity, public evidence signature.
-- Not demonstrated: complete protection of ChatGPT or Codex desktop, arbitrary browser/search visibility, private GitHub access, Kimi or Antigravity enforcement, general hostile-code isolation, official attack-benchmark performance, enterprise operator identity.
+- Demonstrated: exact gateway routes, real public HTTPS read, fixed private README metadata read, real local document inspection in WSL, real create-only workspace write after terminal approval, encrypted task-scoped note storage in local MCP tests, path and catalog denial, task revocation, audit integrity, public evidence signature.
+- Not demonstrated: complete protection of ChatGPT or Codex desktop, arbitrary browser/search visibility, broader private GitHub access, Kimi or Antigravity enforcement, general hostile-code isolation, official attack-benchmark performance, enterprise operator identity.
 
 The remaining module-level work is tracked in [implementation status](implementation-status.md).
