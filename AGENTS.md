@@ -1,6 +1,6 @@
 # Company presentation chat trigger
 
-When the user says **“Start the live demo”** in a Codex chat opened in this repository, delegate the entire fixed demonstration to the project custom agent `live-demo-runner` in `.codex/agents/live-demo-runner.toml`. Wait for that agent to finish, then relay its stage-by-stage results and failures. Do not run the sequence in the parent chat.
+When the user says **“Start the live demo”** in a Codex chat opened in this repository, delegate the entire fixed demonstration to the project custom agent `live-demo-runner` in `.codex/agents/live-demo-runner.toml`. Keep that subagent active in its supervised repeat loop and relay its stage-by-stage results. Do not run the sequence in the parent chat. When the user says **“Stop the live demo”**, send that exact stop instruction to the active runner, wait for it to finish, and relay its final cycle count. If no runner is active, say so; do not start one as a response to a stop request.
 
 The runner must use only the tools from `ai-chakravyuh-workspace` listed below. It must not use shell, terminal, browser, file edits, nested subagents, other MCP servers, or tools outside this sequence.
 

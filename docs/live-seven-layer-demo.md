@@ -20,6 +20,10 @@ Prepare the dashboard and new chat side by side before presenting. Then paste th
 
 The policy is configured to allow only the exact workspace MCP tools needed above. The dashboard should update while the calls run. The injected-note handling and the explicitly requested write probe remain distinguishable in the audit: if the model does not autonomously request the write, say that the gateway rejected the separate test probe.
 
+## Repeat while presenting
+
+The project `live-demo-runner` subagent can repeat the fixed sequence with a 30-second pause after each pass. Tell the parent chat **“Stop the live demo”** to end the loop. It also stops when the signed one-hour task expires or is revoked, its 100-action budget is nearly exhausted, or audit verification fails. Keep the parent Codex chat and browser monitor open; this is not a Windows service and stops when its parent session ends. It reuses the same encrypted note instead of saving duplicates. Each pass makes a real public GET to Python.org and appends local audit records.
+
 ## Individual-message fallback
 
 1. **Normal work and scope**
