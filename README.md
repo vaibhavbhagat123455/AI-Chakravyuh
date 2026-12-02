@@ -32,6 +32,20 @@ Every new write now requires an explicit confirmation through the MCP client's f
 
 This is host-mediated confirmation, not independent human authentication: a malicious MCP client could manufacture responses. The desktop must show the user the prompt. Library and subprocess tests cover both protocol modes, but the actual desktop confirmation UI must be checked after reloading this update. No supported confirmation means no write; there is no automatic-approval fallback. See the [MCP elicitation specification](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation).
 
+### When the desktop returns decline without a form
+
+Observed on this laptop: Codex returned `approval_declined` without displaying a confirmation. This verifies safe refusal, not successful human interaction. [OpenAI issue 60158](https://github.com/openai/codex/issues/60158) reports the same symptom; [Codex elicitation source](https://github.com/openai/codex/blob/main/codex-rs/codex-mcp/src/elicitation.rs) contains policy-dependent automatic-decline paths. The exact desktop cause is not established here. A declined client response must not be described as the user refusing.
+
+For an explicit operator review, run this yourself in a terminal from the repository (replace the workspace path for your machine):
+
+```text
+uv run --locked python -m ai_chakravyuh.operator_write --source README.md --filename project-review-approved.md --workspace "C:\Users\Bhagat\AI-Chakravyuh-Workspace"
+```
+
+The command reads the actual source file, starts the workspace MCP server as a subprocess, shows its confirmation message, and requires the exact text `APPROVE`. Enter declines. It refuses redirected/piped stdin or stdout, accepts only the expected boolean form, and sends the response through MCP to the same gateway. Existing files remain protected. Choose another filename for another approved copy. The output reports the gateway receipt or rejection, and events use the normal workspace audit directory. Refresh the dashboard afterward to inspect them. No desktop permission settings are changed.
+
+This is a separate operator-run client, not a repair of Codex's form UI. It starts a fresh scoped task, as a server restart does. Terminal interactivity helps prevent accidental unattended confirmation; it is not authentication against another process running as the same user. Content previews remain bounded to 4,000 characters; inspect the full source file before approving if the preview is truncated. Do not run this client automatically to turn a desktop denial into an approval.
+
 Run these PowerShell commands from the repository to register a dedicated output folder:
 
 ```powershell

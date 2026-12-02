@@ -282,6 +282,10 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             return {
                 "allowed": False,
                 "reason": approval_reason,
+                "detail": (
+                    "The MCP client did not return explicit approval. "
+                    "This does not prove a person saw or declined a form."
+                ),
                 "receipt": None,
                 "content_written_to_audit": False,
             }
