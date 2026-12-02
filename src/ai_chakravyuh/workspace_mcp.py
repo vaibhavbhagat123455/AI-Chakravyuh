@@ -21,6 +21,7 @@ from mcp.server.mcpserver import (
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ai_chakravyuh.artifact_store import SqliteArtifactRepository
+from ai_chakravyuh.anomaly import detect_denial_burst
 from ai_chakravyuh.audit import AuditEvent, AuditLedger
 from ai_chakravyuh.budget import (
     ActionBudgetStore,
@@ -595,11 +596,20 @@ def build_workspace_server(
     def workspace_security_evidence() -> dict[str, object]:
         """Verify and summarize workspace gateway audit metadata without file contents."""
 
-        sequence, head = audit.verify()
+        sequence, head, recent = audit.recent_snapshot(1000, task_id=contract.task_id)
+        finding = detect_denial_burst(recent, contract.task_id, now=datetime.now(timezone.utc))
         return {
             "integrity": "verified",
             "event_count": sequence,
             "head_sha256": head,
+            "current_task_id": str(contract.task_id),
+            "denial_burst": {
+                "detected": finding is not None,
+                "window_seconds": 300,
+                "minimum_distinct_denials": 3,
+                "observed_distinct_denials": len(finding.invocation_ids) if finding else None,
+                "effect": "advisory only; no automatic permission expansion or revocation",
+            },
             "recent_events": [
                 {
                     "stage": event.kind,
@@ -607,7 +617,7 @@ def build_workspace_server(
                     "occurred_at": event.occurred_at.isoformat(),
                     "request_digest_prefix": event.request_digest[:12],
                 }
-                for event in audit.recent_events(20)
+                for event in recent[:20]
             ],
             "raw_content_stored": False,
         }

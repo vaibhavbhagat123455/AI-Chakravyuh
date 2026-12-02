@@ -12,7 +12,7 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 06 Sandbox | Fixed document program runs through WSL2 and Bubblewrap without Windows mounts or network. | General generated code and other desktop tools are outside this sandbox. |
 | 07 Credential broker | Current-user DPAPI vault and scoped one-use leases; no real secrets stored. | No real provider adapter uses leases; no upstream token rotation. |
 | 08 MCP supply chain | Signed, pinned tool descriptors checked by the gateway. | No managed registry, binary attestation or review of every desktop MCP server. |
-| 09 Anomaly analysis | Rule library and regression tests. | No live operator signal in the real workspace server. |
+| 09 Anomaly analysis | The real workspace evidence tool reports a task-scoped burst of three distinct denied calls in five minutes. | Advisory only; no rate model, dashboard alert or automated containment. |
 | 10 Memory integrity | Encrypted, labeled, task-scoped memory library. | No real workspace MCP memory action or trusted promotion workflow. |
 | 11 Multi-agent trust | Signed attenuation/delegation library. | No authenticated agent registry or gateway enforcement for delegated workers. |
 | 12 Preflight | Real create-only file proposal binds content and parent identities for 120 seconds; state change rejects execution. | Same-user filesystem races remain; no database/API dry run. |

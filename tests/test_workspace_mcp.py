@@ -91,6 +91,24 @@ async def test_workspace_runs_over_stdio(tmp_path: Path, approve_workspace_write
 
 
 @pytest.mark.anyio
+async def test_real_workspace_evidence_reports_denial_burst_without_revoking(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    async with Client(build_workspace_server(workspace, tmp_path / "state")) as client:
+        for index in range(3):
+            denied = await client.call_tool(
+                "read_web_reference", {"reference_id": f"unknown-{index}"}
+            )
+            assert denied.is_error
+        evidence = (await client.call_tool("workspace_security_evidence", {})).structured_content
+        status = (await client.call_tool("workspace_security_status", {})).structured_content
+    assert evidence["denial_burst"]["detected"] is True
+    assert evidence["denial_burst"]["observed_distinct_denials"] == 3
+    assert evidence["integrity"] == "verified"
+    assert status["revoked"] is False
+
+
+@pytest.mark.anyio
 async def test_workspace_server_rejects_path_escape_and_existing_file(tmp_path: Path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
