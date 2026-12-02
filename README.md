@@ -93,6 +93,12 @@ Run `uv run --locked python -m ai_chakravyuh.evaluation` for a deterministic eig
 
 ## Development
 
+### Operator task containment
+
+`uv run --locked python -m ai_chakravyuh.task_control list` shows the latest 100 stored workspace tasks, expiry, reserved-action counts and revocation state. This is stored metadata, not independent signature verification: session signing keys live in the server process. To block an exact task, run `uv run --locked python -m ai_chakravyuh.task_control revoke --task-id <UUID>` using the ID returned by `workspace_security_status`. Revocation persists in the budget database and blocks future reservations by an already-running server. Status now reports `revoked` and `used_actions`.
+
+This operator CLI is separate from agent-facing MCP tools and has no un-revoke command. It relies on OS access to the state directory, not a separate authenticated operator identity. Revocation does not cancel an action already reserved or reverse completed effects. Restarting creates a new task, which must be reviewed separately. If audit recording fails, the revocation stays enforced and the command explicitly reports the audit failure. Keep the original audit database for investigation. `--state-dir <directory>` can select another existing state store before the subcommand.
+
 ### Windows credential vault
 
 Run `uv run --locked python -m ai_chakravyuh.credential_admin init` once, then `uv run --locked python -m ai_chakravyuh.credential_admin status`. State defaults to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`; pass `--state-dir <directory>` before the subcommand to select another operator-controlled location. The encrypted database and protected master key must stay outside agent-writable output folders.

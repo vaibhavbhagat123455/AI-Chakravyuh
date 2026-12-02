@@ -293,6 +293,8 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             "approval_mode": "explicit host confirmation required for each write",
             "approval_trust": "MCP client response; no independent approver authentication",
             "task_id": str(contract.task_id),
+            "revoked": budget.is_task_revoked(contract.task_id),
+            "used_actions": budget.used(contract.task_id),
             "expires_at": contract.expires_at.isoformat(),
             "limitation": "Only these gateway calls are mediated; no host or process isolation",
         }
