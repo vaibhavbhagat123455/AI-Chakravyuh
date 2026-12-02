@@ -4,8 +4,11 @@ import sys
 from io import BytesIO, StringIO
 from pathlib import Path
 
+import pytest
+
 from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.codex_hook import evaluate_pre_tool_use, main
+from ai_chakravyuh.hook_doctor import check_hook
 
 
 def _event(tool_name: str, tool_input: dict[str, object] | None = None) -> bytes:
@@ -123,3 +126,70 @@ def test_codex_hook_command_emits_codex_protocol_json(tmp_path: Path, monkeypatc
     response = json.loads(stdout.getvalue())
     assert response["hookSpecificOutput"]["hookEventName"] == "PreToolUse"
     assert response["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+def test_hook_doctor_checks_fixtures_without_mutating_policy(tmp_path):
+    policy = tmp_path / "policy.json"
+    assert check_hook(policy)["passed"] is False
+    assert not policy.exists()
+    _write_policy(policy, ["mcp__ai-chakravyuh-demo__security_status"])
+    original = policy.read_bytes()
+    result = check_hook(policy)
+    assert result["passed"] is True
+    assert result["configuration_changed"] is False
+    assert "not a live host" in result["scope"]
+    assert policy.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [policy]
+
+
+@pytest.mark.parametrize("tool_input", [{"command": "secret text"}, "patch text", None, [1]])
+def test_documented_host_metadata_does_not_change_allowlist(tmp_path, tool_input):
+    policy = tmp_path / "policy.json"
+    audit = tmp_path / "audit.sqlite3"
+    name = "mcp__ai-chakravyuh-demo__security_status"
+    _write_policy(policy, [name])
+    event = json.loads(_event(name))
+    event.update(
+        cwd="C:/private/workspace",
+        transcript_path="C:/private/transcript.jsonl",
+        model="host-model",
+        turn_id="turn-123",
+        permission_mode="bypassPermissions",
+        tool_input=tool_input,
+    )
+    assert (
+        evaluate_pre_tool_use(json.dumps(event).encode(), policy_path=policy, audit_path=audit)
+        is None
+    )
+    event["tool_name"] = "Bash"
+    result = evaluate_pre_tool_use(json.dumps(event).encode(), policy_path=policy, audit_path=audit)
+    assert result["hookSpecificOutput"]["permissionDecision"] == "deny"
+    with sqlite3.connect(audit) as connection:
+        stored = str(connection.execute("SELECT event_json FROM audit_events").fetchall())
+    assert "private" not in stored
+    assert "secret text" not in stored
+    assert "patch text" not in stored
+
+
+def test_hook_diagnoses_policy_and_payload_separately(tmp_path):
+    policy = tmp_path / "missing.json"
+    audit = tmp_path / "audit.sqlite3"
+    for payload in (b"{}", _event("Bash")):
+        result = evaluate_pre_tool_use(payload, policy_path=policy, audit_path=audit)
+        assert result["hookSpecificOutput"]["permissionDecision"] == "deny"
+    reasons = {event.reason for event in AuditLedger(audit).recent_events(10)}
+    assert reasons == {"codex_hook_policy_invalid", "codex_hook_payload_invalid"}
+
+
+@pytest.mark.parametrize(
+    "change", [{"cwd": 123}, {"permission_mode": "allow_all"}, {"unknown_permission": "allow"}]
+)
+def test_invalid_envelope_metadata_remains_denied(tmp_path, change):
+    policy = tmp_path / "policy.json"
+    name = "mcp__ai-chakravyuh-demo__security_status"
+    _write_policy(policy, [name])
+    event = json.loads(_event(name)) | change
+    result = evaluate_pre_tool_use(
+        json.dumps(event).encode(), policy_path=policy, audit_path=tmp_path / "audit.sqlite3"
+    )
+    assert "invalid hook input" in result["hookSpecificOutput"]["permissionDecisionReason"]

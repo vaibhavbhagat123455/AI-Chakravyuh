@@ -47,11 +47,20 @@ class CodexToolPolicy(StrictModel):
 
 
 class CodexPreToolUse(StrictModel):
+    """Documented local hook envelope; metadata never grants tool permissions."""
+
     hook_event_name: Literal["PreToolUse"]
     session_id: str = Field(min_length=1, max_length=256)
+    transcript_path: str | None = Field(default=None, max_length=32768)
+    cwd: str | None = Field(default=None, max_length=32768)
+    model: str | None = Field(default=None, max_length=256)
+    turn_id: str | None = Field(default=None, max_length=256)
+    permission_mode: (
+        Literal["default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"] | None
+    ) = None
     tool_use_id: str | None = Field(default=None, max_length=256)
     tool_name: str = Field(min_length=1, max_length=256, pattern=_TOOL_NAME.pattern)
-    tool_input: dict[str, Any]
+    tool_input: Any = Field(...)
 
 
 def default_state_dir() -> Path:
@@ -140,21 +149,26 @@ def evaluate_pre_tool_use(
     try:
         json.loads(payload, object_pairs_hook=_strict_json_object)
         request = CodexPreToolUse.model_validate_json(payload, strict=True)
-        policy = _load_policy(policy_path)
-        policy_version = policy.policy_version
-        allowed = request.tool_name in policy.allowed_tool_names
-        verdict = "allowed" if allowed else "blocked"
-        reason = f"codex_tool_{verdict}_{request.tool_name}"[:128]
-        denial = (
-            None
-            if allowed
-            else _decision(f"AI Chakravyuh policy blocked tool '{request.tool_name}'.")
-        )
     except Exception:
-        reason = "codex_policy_or_payload_invalid"
-        denial = _decision(
-            "AI Chakravyuh denied the call: policy or hook input is missing or invalid."
-        )
+        pass
+    else:
+        try:
+            policy = _load_policy(policy_path)
+        except Exception:
+            reason = "codex_hook_policy_invalid"
+            denial = _decision(
+                "AI Chakravyuh denied the call: the policy file is missing or invalid."
+            )
+        else:
+            policy_version = policy.policy_version
+            allowed = request.tool_name in policy.allowed_tool_names
+            verdict = "allowed" if allowed else "blocked"
+            reason = f"codex_tool_{verdict}_{request.tool_name}"[:128]
+            denial = (
+                None
+                if allowed
+                else _decision(f"AI Chakravyuh policy blocked tool '{request.tool_name}'.")
+            )
 
     try:
         _append_audit(audit_path, request, payload, reason, policy_version)
