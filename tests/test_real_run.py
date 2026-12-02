@@ -53,3 +53,12 @@ async def test_real_run_reports_failures_and_exports_only_metadata(
     assert "private-document-marker" not in (output / "evidence.json").read_text()
     assert (output / "dashboard.html").is_file()
     assert json.loads((output / "evidence.json").read_text())["records"]
+    if (output / "attestation.json").exists():
+        from ai_chakravyuh.public_evidence import verify_public
+
+        verified = verify_public(
+            (output / "evidence.json").read_bytes(),
+            (output / "attestation.json").read_bytes(),
+            bytes.fromhex((output / "public-key.hex").read_text().strip()),
+        )
+        assert verified.checkpoint.sequence == len(verified.records)

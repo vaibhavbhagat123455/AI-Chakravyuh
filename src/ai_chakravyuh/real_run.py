@@ -14,7 +14,9 @@ from mcp import Client
 from ai_chakravyuh.audit import AuditLedger
 from ai_chakravyuh.dashboard import render_dashboard
 from ai_chakravyuh.operator_write import read_source
+from ai_chakravyuh.public_evidence import attest, verify_public
 from ai_chakravyuh.task_control import revoke_task
+from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 from ai_chakravyuh.workspace_mcp import build_workspace_server
 
 
@@ -114,6 +116,14 @@ async def run_real(source: Path, workspace: Path, state: Path, distribution: str
     output = state / "runs" / run_id
     output.mkdir(parents=True, exist_ok=False)
     (output / "evidence.json").write_text(bundle, encoding="utf-8")
+    if os.name == "nt":
+        seed = WindowsDpapiKeyStore(
+            state / "public-evidence-key.dpapi", "public-evidence-signing"
+        ).load_or_create()
+        attestation, public_key = attest(bundle.encode(), seed)
+        verify_public(bundle.encode(), attestation, public_key)
+        (output / "attestation.json").write_bytes(attestation)
+        (output / "public-key.hex").write_text(public_key.hex() + "\n", encoding="ascii")
     (output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     render_dashboard(state, output / "dashboard.html", workspace=True, task_id=task_id)
     return summary, output
