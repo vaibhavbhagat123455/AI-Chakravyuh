@@ -87,6 +87,8 @@ The Codex Desktop host supports local stdio MCP servers. After installing depend
 
 ## Codex Desktop local tool policy hook
 
+For a module-by-module account of what is implemented and what remains, see [implementation status](docs/implementation-status.md). The working presentation path uses real web and local document resources; the broader industrial deployment described in the blueprint is still work in progress.
+
 The hook accepts the documented host metadata (`cwd`, `transcript_path`, `model`, `turn_id`, `permission_mode`) without using it to authorize tools. Earlier builds rejected these fields, which could deny otherwise valid calls. Malformed input and an invalid policy now have separate audit reasons. Unknown envelope fields still fail closed and may require a compatibility update when the host changes.
 
 Run `uv run --locked python -m ai_chakravyuh.hook_doctor` to check the saved policy against documented hook fixtures. It uses temporary audit storage, leaves desktop settings untouched, and does **not** prove live host coverage. For a workspace-only policy, review `examples/codex/workspace-tool-policy.example.json` and validate it with `--policy examples/codex/workspace-tool-policy.example.json`. Verify actual host tool names before installing; a prefix alone does not allow any tool. Enabling this policy denies covered shell/edit tools, including development tools, so use a separate presentation session after development. The hook remains opt-in; the repository does not enable it automatically.
