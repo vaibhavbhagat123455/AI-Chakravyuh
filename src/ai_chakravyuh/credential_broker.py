@@ -24,6 +24,13 @@ class CredentialLeaseError(Exception):
     pass
 
 
+class CredentialScope(StrictModel):
+    credential_id: Identifier
+    tenant_id: Identifier
+    action: Identifier
+    resource: OpaqueId
+
+
 class LeaseClaims(StrictModel):
     lease_id: UUID
     tenant_id: Identifier
@@ -109,6 +116,9 @@ class SqliteCredentialBroker:
         resource: OpaqueId,
         secret: bytes,
     ) -> None:
+        CredentialScope(
+            credential_id=credential_id, tenant_id=tenant_id, action=action, resource=resource
+        )
         if not isinstance(secret, bytes) or not 1 <= len(secret) <= 16_384:
             raise ValueError("credential must be 1 to 16384 bytes")
         nonce = secrets.token_bytes(12)
@@ -212,6 +222,8 @@ class SqliteCredentialBroker:
                     claims.resource,
                 ):
                     raise CredentialLeaseError("credential lease scope mismatch")
+                if checked < claims.issued_at:
+                    raise CredentialLeaseError("credential lease is not yet valid")
                 if c_revoked or l_revoked or consumed or checked >= claims.expires_at:
                     raise CredentialLeaseError("credential lease expired, revoked or already used")
                 if expiry != claims.expires_at.isoformat():

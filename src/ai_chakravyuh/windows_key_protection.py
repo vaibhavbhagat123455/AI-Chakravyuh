@@ -158,3 +158,7 @@ class WindowsDpapiKeyStore:
             return key
         finally:
             temporary_path.unlink(missing_ok=True)
+
+    def load_existing(self) -> bytes:
+        """Load without generating a replacement for a missing or damaged key."""
+        return self._load()
