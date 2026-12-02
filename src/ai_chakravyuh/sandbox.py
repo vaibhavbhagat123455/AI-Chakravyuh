@@ -56,7 +56,11 @@ class WslBubblewrapRunner:
         self._distribution = distribution
         self._wsl = wsl_executable
 
-    def run(self, spec: SandboxSpec) -> SandboxResult:
+    def run(self, spec: SandboxSpec, *, input_data: bytes | None = None) -> SandboxResult:
+        if input_data is not None and (
+            not isinstance(input_data, bytes) or len(input_data) > 262_144
+        ):
+            raise SandboxPolicyError("sandbox stdin must be at most 256 KiB")
         spec = SandboxSpec.model_validate(spec.model_dump(mode="python", warnings="error"))
         workspace = self._normalize_workspace(spec.workspace)
         if workspace == "/" or workspace == "/mnt" or workspace.startswith("/mnt/"):
@@ -106,9 +110,8 @@ class WslBubblewrapRunner:
         try:
             result = subprocess.run(
                 [self._wsl, "--distribution", self._distribution, "--exec", *command],
-                stdin=subprocess.DEVNULL,
+                **({"stdin": subprocess.DEVNULL} if input_data is None else {"input": input_data}),
                 capture_output=True,
-                text=True,
                 timeout=spec.timeout_seconds + 5,
                 check=False,
                 env={"SystemRoot": os.environ.get("SystemRoot", "C:\\Windows")},
@@ -119,8 +122,8 @@ class WslBubblewrapRunner:
             ) from exc
         return SandboxResult(
             returncode=result.returncode,
-            stdout=result.stdout[-100_000:],
-            stderr=result.stderr[-100_000:],
+            stdout=result.stdout[-100_000:].decode("utf-8", errors="replace"),
+            stderr=result.stderr[-100_000:].decode("utf-8", errors="replace"),
             timed_out=result.returncode == 124 or result.returncode == 137,
         )
 

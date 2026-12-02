@@ -25,6 +25,7 @@ from ai_chakravyuh.audit import AuditEvent, AuditLedger
 from ai_chakravyuh.budget import ActionBudgetStore
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
+from ai_chakravyuh.document_inspection import DocumentInspectionAdapter
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.forensics import export_evidence, verify_evidence
 from ai_chakravyuh.gateway import (
@@ -35,6 +36,7 @@ from ai_chakravyuh.gateway import (
 from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.policy_proof import ForbiddenRoute
 from ai_chakravyuh.provenance import Integrity, bind_source
+from ai_chakravyuh.sandbox import SandboxPolicyError, SandboxUnavailableError
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
 from ai_chakravyuh.tool_trust import (
@@ -52,7 +54,13 @@ _MAX_CONTENT_BYTES = 262_144
 _MAX_EVIDENCE_BYTES = 1 * 1024 * 1024
 
 
-def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
+def build_workspace_server(
+    workspace_root: Path,
+    state_dir: Path,
+    *,
+    sandbox_distribution: str | None = None,
+    sandbox_workspace: str | None = None,
+) -> MCPServer:
     """Build a real-resource server with one exact local create-only capability."""
 
     workspace_root = workspace_root.resolve(strict=True)
@@ -60,6 +68,13 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
     if state_dir.is_relative_to(workspace_root) or workspace_root.is_relative_to(state_dir):
         raise ValueError("workspace and security state directories must be separate")
     adapter = LocalWorkspaceFileAdapter(workspace_root, max_bytes=_MAX_CONTENT_BYTES)
+    if bool(sandbox_distribution) != bool(sandbox_workspace):
+        raise ValueError("Set both sandbox distribution and Linux workspace, or neither")
+    inspector = (
+        DocumentInspectionAdapter(sandbox_distribution, sandbox_workspace)
+        if sandbox_distribution and sandbox_workspace
+        else None
+    )
     state_dir.mkdir(parents=True, exist_ok=True)
     now = datetime.now(timezone.utc)
     task_key = secrets.token_bytes(32)
@@ -83,6 +98,18 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         expires_at=now + timedelta(hours=1),
         max_actions=100,
         grants=(
+            *(
+                (
+                    ActionGrant(
+                        action="document.inspect",
+                        resource="document:text",
+                        destinations=("sandbox:local",),
+                        max_data_classification=DataClassification.RESTRICTED,
+                    ),
+                )
+                if inspector
+                else ()
+            ),
             ActionGrant(
                 action="workspace.write",
                 resource="workspace:files",
@@ -117,6 +144,11 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
     destinations = DestinationRegistry(
         "workspace-v2",
         (
+            DestinationRule(
+                destination="sandbox:local",
+                max_data_classification=DataClassification.RESTRICTED,
+                accepts_untrusted=True,
+            ),
             DestinationRule(
                 destination="workspace:local",
                 max_data_classification=DataClassification.RESTRICTED,
@@ -190,6 +222,28 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         )
         artifacts.register(web_artifact, b"")
         web_artifacts[name] = web_artifact
+    if inspector:
+        inspect_descriptor = {
+            "name": "inspect_document",
+            "description": "Fixed sandbox text inspection",
+            "inputSchema": {"type": "object", "properties": {"content": {"type": "string"}}},
+            "distribution": sandbox_distribution,
+            "workspace": sandbox_workspace,
+        }
+        inspect_approval = tool_approver.sign(
+            ToolManifest(
+                server_id="local-workspace-server",
+                tool_name="inspect_document",
+                release_id="v1",
+                descriptor_sha256=descriptor_digest(inspect_descriptor),
+                approved_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        web_bindings[("document.inspect", "document:text", "sandbox:local")] = ApprovedToolBinding(
+            inspector, "local-workspace-server", inspect_descriptor, inspect_approval
+        )
+        active_releases[("local-workspace-server", "inspect_document")] = "v1"
     gateway = ExecutionGateway(
         tenant_id="local-tenant",
         user_id="local-user",
@@ -288,8 +342,9 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             "maximum_content_bytes": _MAX_CONTENT_BYTES,
             "overwrite": "disabled",
             "external_destinations": "exact public reference catalog; GET only, no agent payload",
-            "approval_scope": "workspace writes and catalog reads, one hour, 100 shared actions",
+            "approval_scope": "configured writes, reads and inspection; one hour, 100 actions",
             "public_references": dict(REFERENCES),
+            "document_sandbox": "configured" if inspector else "not configured",
             "approval_mode": "explicit host confirmation required for each write",
             "approval_trust": "MCP client response; no independent approver authentication",
             "task_id": str(contract.task_id),
@@ -297,6 +352,57 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             "used_actions": budget.used(contract.task_id),
             "expires_at": contract.expires_at.isoformat(),
             "limitation": "Only these gateway calls are mediated; no host or process isolation",
+        }
+
+    @mcp.tool()
+    def inspect_document(content: str) -> dict[str, object]:
+        """Count and hash real text in a configured WSL sandbox using a fixed program."""
+        if inspector is None:
+            raise ToolError("Document sandbox is not configured; no host fallback is permitted.")
+        payload = content.encode("utf-8")
+        if len(payload) > _MAX_CONTENT_BYTES:
+            raise ToolError("Document exceeds the 256 KiB limit.")
+        invocation_id = uuid4()
+        artifact = bind_source(
+            payload,
+            tenant_id="local-tenant",
+            task_id=contract.task_id,
+            source_id="agent:document-content",
+            confidentiality=DataClassification.RESTRICTED,
+            integrity=Integrity.UNTRUSTED,
+        )
+        artifacts.register(artifact, payload)
+        action = OutboundAction(
+            tenant_id="local-tenant",
+            user_id="local-user",
+            agent_id="mcp-agent",
+            action="document.inspect",
+            resource="document:text",
+            destination="sandbox:local",
+        )
+        capability = issuer.issue_outbound(
+            signed_contract, action, artifact, payload, destinations, invocation_id
+        )
+        try:
+            result = gateway.execute(
+                AgentToolRequest(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    artifact_id=artifact.artifact_id,
+                    capability=capability,
+                    action="document.inspect",
+                    resource="document:text",
+                    destination="sandbox:local",
+                    payload=payload,
+                )
+            )
+        except (SandboxPolicyError, SandboxUnavailableError) as exc:
+            raise ToolError(str(exc)) from None
+        return {
+            "allowed": result.decision.allowed,
+            "reason": result.decision.reason.value,
+            "receipt": result.receipt,
+            "inspection": result.output,
         }
 
     @mcp.tool()
@@ -516,7 +622,12 @@ def main() -> None:
             Path(os.environ.get("LOCALAPPDATA", Path.home())) / "AI-Chakravyuh" / "workspace-state",
         )
     )
-    build_workspace_server(Path(root_value), state_dir).run(transport="stdio")
+    build_workspace_server(
+        Path(root_value),
+        state_dir,
+        sandbox_distribution=os.environ.get("AI_CHAKRAVYUH_WSL_DISTRO"),
+        sandbox_workspace=os.environ.get("AI_CHAKRAVYUH_LINUX_WORKSPACE"),
+    ).run(transport="stdio")
 
 
 if __name__ == "__main__":

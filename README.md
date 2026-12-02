@@ -12,7 +12,7 @@ A Z3 check searches signed grants and destination rules for counterexamples to o
 
 An encrypted, task-scoped memory store keeps labeled context as data, verifies ciphertext and metadata on read, and rejects unknown provenance. It is a library component and is not yet exposed to desktop agents.
 
-A WSL2/Bubblewrap runner prototype executes a trusted configured command with no network namespace, no Windows drive mounts, read-only system paths and one writable Linux workspace. On this laptop, subprocess checks confirmed that `/mnt/c` was absent, outbound connection failed, and writes reached only the configured Linux workspace. This does not isolate against WSL kernel flaws or other processes running as the same Windows user. No desktop tool is routed through this runner yet.
+A WSL2/Bubblewrap runner executes a trusted configured command in a separate network namespace, with no Windows drive mounts, read-only system paths and one writable Linux workspace. The `inspect_document` MCP tool now routes real text through a fixed Python program in this runner and returns counts and a SHA-256 hash. On this laptop, subprocess checks confirmed that `/mnt/c` was absent, outbound connection failed, and writes reached only the configured Linux workspace. This does not isolate against WSL kernel flaws or other processes running as the same Windows user.
 
 The local credential broker encrypts credential bytes and issues one-use, invocation-scoped leases for a fixed action/resource. It now opens with a persistent Windows current-user DPAPI master key, deriving separate encryption and lease-signing keys. The local operator CLI supports hidden-input provisioning, metadata-only status and local revocation. It is not connected to a provider account or exposed over MCP. Provider token revocation and adapter isolation remain future work.
 
@@ -23,6 +23,14 @@ The repository also includes a redacted local results dashboard and an eight-cas
 **Current boundary:** Calls routed through the gateway are checked. An opt-in Codex `PreToolUse` hook can also deny many local tool calls, but hosted browser/search and some specialized paths can bypass hooks; hooks can also fail open on timeout or execution failure. Other clients, including ChatGPT web, Kimi and Antigravity, are outside this integration. There are no authenticated desktop or approver sessions, production hostile-code sandbox, real provider adapters, or mandatory OS-level containment. Do not use this prototype to protect real credentials or private data.
 
 ## Real local workspace MCP
+
+### Sandboxed document inspection
+
+`inspect_document(content)` computes byte, character, line and word counts plus a SHA-256 hash of up to 256 KiB of real UTF-8 text. It uses a fixed `/usr/bin/python3 -I` program inside WSL/Bubblewrap. Text enters only through stdin, never shell arguments or executable code. The adapter returns metadata only and does not persist the submitted document. Inputs have restricted confidentiality and untrusted integrity; the signed task, capability, shared action budget, revocation and audit gates all run before the sandbox starts.
+
+Set `AI_CHAKRAVYUH_WSL_DISTRO` and `AI_CHAKRAVYUH_LINUX_WORKSPACE` in the workspace MCP server environment to enable it. Both must be present. On this laptop the values are `Ubuntu` and `/home/vaibhav_bhagat/ai-chakravyuh-sandbox`. WSL2, Bubblewrap and Python 3 must already be installed. Missing configuration, unavailable WSL, timeout, nonzero exit or malformed output cause failure with no host fallback. The fixed operation has a 15-second execution timeout, 5-second CPU limit and 512 MiB address-space limit; resolving the Linux workspace can take another 30 seconds. This is a local fixed-function tool, not support for running arbitrary model-generated code. The general runner captures process output in memory, so it must continue to receive only bounded trusted programs.
+
+A real MCP call on this laptop inspected the current README and returned matching counts/hash, reported no `/mnt/c` visibility, and produced a verified gateway audit. The configured sandbox tool will appear after the desktop reloads the server. [Bubblewrap documentation](https://github.com/containers/bubblewrap) explains the namespace boundary; [Python subprocess documentation](https://docs.python.org/3/library/subprocess.html) describes stdin and timeout behavior.
 
 ### Controlled public web references
 

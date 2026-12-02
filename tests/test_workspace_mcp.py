@@ -38,6 +38,7 @@ async def test_workspace_server_creates_real_file_and_reports_verified_audit(
             "export_workspace_evidence",
             "verify_workspace_evidence",
             "read_web_reference",
+            "inspect_document",
         }
         status = await client.call_tool("workspace_security_status", {})
         assert status.structured_content["mode"] == "real-local-workspace"
