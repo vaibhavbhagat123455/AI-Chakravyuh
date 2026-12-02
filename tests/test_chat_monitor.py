@@ -100,7 +100,7 @@ def test_monitor_follows_real_hook_and_gateway_records_without_arguments(tmp_pat
         connection.request("GET", "/monitor")
         response = connection.getresponse()
         assert response.status == 200
-        assert b"See the decision as you chat" in response.read()
+        assert b"Every tool call." in response.read()
         connection.close()
         connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
         connection.request("GET", "/api/monitor")
