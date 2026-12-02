@@ -30,8 +30,8 @@ class LocalWorkspaceFileAdapter:
         self._root_identity = (resolved.stat().st_dev, resolved.stat().st_ino)
         self._max_bytes = max_bytes
 
-    def execute(self, payload: bytes) -> str:
-        """Create a file from strict JSON and return path, size and SHA-256 metadata."""
+    def prepare(self, payload: bytes) -> tuple[Path, bytes]:
+        """Validate without writing; execution repeats validation after approval."""
 
         try:
             request: Any = json.loads(payload.decode("utf-8"))
@@ -85,6 +85,16 @@ class LocalWorkspaceFileAdapter:
             raise WorkspaceWriteError("content must be valid UTF-8 text") from exc
         if len(encoded) > self._max_bytes:
             raise WorkspaceWriteError("content exceeds the configured file size limit")
+
+        if target.exists():
+            raise WorkspaceWriteError("target already exists; overwrite is disabled")
+        return target, encoded
+
+    def execute(self, payload: bytes) -> str:
+        """Create a new file and return path, size and SHA-256 metadata."""
+
+        target, encoded = self.prepare(payload)
+        relative_path = target.relative_to(self._root).as_posix()
 
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
         if hasattr(os, "O_BINARY"):

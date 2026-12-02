@@ -6,14 +6,22 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Annotated
 from uuid import uuid4
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp.server import MCPServer
+from mcp.server.mcpserver import (
+    Context,
+    Elicit,
+    ElicitationResult,
+    RequestStateSecurity,
+    Resolve,
+)
 from mcp.server.mcpserver.exceptions import ToolError
 
 from ai_chakravyuh.artifact_store import SqliteArtifactRepository
-from ai_chakravyuh.audit import AuditLedger
+from ai_chakravyuh.audit import AuditEvent, AuditLedger
 from ai_chakravyuh.budget import ActionBudgetStore
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
@@ -37,6 +45,7 @@ from ai_chakravyuh.tool_trust import (
 )
 from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 from ai_chakravyuh.workspace import LocalWorkspaceFileAdapter, WorkspaceWriteError
+from ai_chakravyuh.workspace_approval import WriteConfirmation, approval_message
 
 _MAX_CONTENT_BYTES = 262_144
 _MAX_EVIDENCE_BYTES = 1 * 1024 * 1024
@@ -125,7 +134,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         ToolManifest(
             server_id="local-workspace-server",
             tool_name=tool_name,
-            release_id="v1",
+            release_id="v2",
             descriptor_sha256=descriptor_digest(descriptor),
             approved_at=now,
             expires_at=now + timedelta(hours=1),
@@ -147,7 +156,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         graph=graph,
         tool_trust=ToolTrustVerifier(
             {"workspace-tool-key": tool_key.public_key()},
-            {("local-workspace-server", tool_name): "v1"},
+            {("local-workspace-server", tool_name): "v2"},
         ),
         policy_invariants=(
             ForbiddenRoute(
@@ -166,7 +175,57 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
     issuer = TrustedCapabilityIssuer(
         "workspace-cap-key", capability_key, contract_verifier, "workspace-gateway"
     )
-    mcp = MCPServer("AI Chakravyuh Local Workspace")
+    mcp = MCPServer(
+        "AI Chakravyuh Local Workspace",
+        request_state_security=RequestStateSecurity.ephemeral(ttl=120),
+    )
+    consumed_proposals: set[str] = set()
+
+    def proposal_payload(relative_path: str, content: str) -> bytes:
+        payload = json.dumps(
+            {"relative_path": relative_path, "content": content},
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        if len(payload) > _MAX_CONTENT_BYTES + 4096:
+            raise ToolError("workspace request exceeds the configured size limit")
+        return payload
+
+    def confirm_write(relative_path: str, content: str, ctx: Context):
+        payload = proposal_payload(relative_path, content)
+        reason = "approval_requested"
+        try:
+            adapter.prepare(payload)
+            capabilities = ctx.client_capabilities
+            if (
+                capabilities is None
+                or capabilities.elicitation is None
+                or capabilities.elicitation.form is None
+            ):
+                reason = "approval_unavailable"
+                raise ToolError("This client must support MCP form elicitation before writing.")
+            if hashlib.sha256(payload).hexdigest() in consumed_proposals:
+                reason = "approval_replayed"
+                raise ToolError("This exact proposal was already consumed in this server session.")
+        except WorkspaceWriteError as exc:
+            reason = "adapter_failed"
+            raise ToolError(str(exc)) from None
+        finally:
+            audit.append(
+                AuditEvent(
+                    task_id=contract.task_id,
+                    invocation_id=uuid4(),
+                    occurred_at=datetime.now(timezone.utc),
+                    kind="error" if reason == "adapter_failed" else "approval",
+                    reason=reason,
+                    request_digest=hashlib.sha256(payload).hexdigest(),
+                    policy_version="workspace-v1",
+                )
+            )
+        return Elicit(
+            approval_message(relative_path, content, str(workspace_root)), WriteConfirmation
+        )
 
     @mcp.tool()
     def workspace_security_status() -> dict[str, object]:
@@ -179,24 +238,57 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             "overwrite": "disabled",
             "external_destinations": "not registered",
             "approval_scope": "one local workspace root, one write action, one hour, 100 actions",
+            "approval_mode": "explicit host confirmation required for each write",
+            "approval_trust": "MCP client response; no independent approver authentication",
             "task_id": str(contract.task_id),
             "expires_at": contract.expires_at.isoformat(),
             "limitation": "Only these workspace calls are mediated; no host or process isolation",
         }
 
     @mcp.tool()
-    def create_workspace_file(relative_path: str, content: str) -> dict[str, object]:
-        """Create one new file inside the operator-configured local workspace."""
+    async def create_workspace_file(
+        relative_path: str,
+        content: str,
+        confirmation: Annotated[ElicitationResult[WriteConfirmation], Resolve(confirm_write)],
+    ) -> dict[str, object]:
+        """Request host confirmation, then create one new file in the configured workspace."""
 
-        payload = json.dumps(
-            {"relative_path": relative_path, "content": content},
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-        if len(payload) > _MAX_CONTENT_BYTES + 4096:
-            raise ValueError("workspace request exceeds the configured size limit")
+        payload = proposal_payload(relative_path, content)
         invocation_id = uuid4()
+        proposal_digest = hashlib.sha256(payload).hexdigest()
+
+        def record(stage: str, reason: str) -> None:
+            audit.append(
+                AuditEvent(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    occurred_at=datetime.now(timezone.utc),
+                    kind=stage,
+                    reason=reason,
+                    request_digest=proposal_digest,
+                    policy_version="workspace-v1",
+                )
+            )
+
+        approval_reason = "approval_cancelled"
+        if confirmation.action == "accept":
+            approval_reason = (
+                "approval_accepted" if confirmation.data.approve else "approval_declined"
+            )
+        elif confirmation.action == "decline":
+            approval_reason = "approval_declined"
+        record("approval", approval_reason)
+        if approval_reason != "approval_accepted":
+            return {
+                "allowed": False,
+                "reason": approval_reason,
+                "receipt": None,
+                "content_written_to_audit": False,
+            }
+        if proposal_digest in consumed_proposals:
+            record("approval", "approval_replayed")
+            raise ToolError("This exact proposal was already consumed in this server session.")
+        consumed_proposals.add(proposal_digest)
         artifact = bind_source(
             payload,
             tenant_id="local-tenant",

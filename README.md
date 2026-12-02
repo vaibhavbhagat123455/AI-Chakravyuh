@@ -28,6 +28,10 @@ The separate `ai_chakravyuh.workspace_mcp` server creates actual UTF-8 files und
 
 The configured scope lasts one hour and permits up to 100 reserved writes per server session. Each file is limited to 256 KiB. Existing files cannot be overwritten, parent folders must already exist, and traversal, Windows reserved names, alternate data streams, symlinks and junctions are rejected. Receipts include the relative filename, byte count and SHA-256. The audit stores request hashes and events, without file contents. A failed disk write may leave a partial file, and its action reservation remains consumed.
 
+Every new write now requires an explicit confirmation through the MCP client's form UI. The prompt names the workspace and filename, byte size, SHA-256, and a JSON-escaped content preview (first 4,000 characters, clearly marked when truncated). The checkbox defaults to false. Decline, cancellation, unsupported clients and invalid responses never reach execution. The confirmation field is injected by the SDK and is not a model-supplied tool argument. Modern clients use encrypted request state bound to the original inputs with a 120-second expiry; legacy clients use the MCP back-channel. A transport timeout/disconnect does not authorize a write. An abandoned prompt may leave only an `approval_requested` audit event. Retries can add another request event. The same approved payload cannot execute twice within one server session, even if someone later deletes its output file.
+
+This is host-mediated confirmation, not independent human authentication: a malicious MCP client could manufacture responses. The desktop must show the user the prompt. Library and subprocess tests cover both protocol modes, but the actual desktop confirmation UI must be checked after reloading this update. No supported confirmation means no write; there is no automatic-approval fallback. See the [MCP elicitation specification](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation).
+
 Run these PowerShell commands from the repository to register a dedicated output folder:
 
 ```powershell

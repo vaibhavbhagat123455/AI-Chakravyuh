@@ -46,11 +46,15 @@ def test_dashboard_refuses_modified_audit_history(tmp_path: Path) -> None:
 
 
 @pytest.mark.anyio
-async def test_workspace_dashboard_distinguishes_completions_and_failures(tmp_path: Path):
+async def test_workspace_dashboard_distinguishes_completions_and_failures(
+    tmp_path: Path, approve_workspace_write
+):
     workspace = tmp_path / "files"
     workspace.mkdir()
     state = tmp_path / "state"
-    async with Client(build_workspace_server(workspace, state)) as client:
+    async with Client(
+        build_workspace_server(workspace, state), elicitation_callback=approve_workspace_write
+    ) as client:
         await client.call_tool(
             "create_workspace_file", {"relative_path": "review.txt", "content": "private content"}
         )

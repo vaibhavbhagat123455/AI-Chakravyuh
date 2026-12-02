@@ -37,7 +37,7 @@ def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = Fa
     )
     rows = []
     for event in events:
-        tone = "ok" if event.reason in ("allowed", "executed") else "warn"
+        tone = "ok" if event.reason in ("allowed", "executed", "approval_accepted") else "warn"
         rows.append(
             "<tr>"
             f"<td>{escape(event.occurred_at.isoformat())}</td>"

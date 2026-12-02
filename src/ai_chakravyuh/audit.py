@@ -30,7 +30,7 @@ class AuditEvent(StrictModel):
     task_id: UUID
     invocation_id: UUID
     occurred_at: datetime
-    kind: Literal["decision", "execution_started", "outcome", "error", "incident"]
+    kind: Literal["decision", "execution_started", "outcome", "error", "incident", "approval"]
     reason: Identifier
     request_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
     policy_version: Identifier
