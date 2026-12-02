@@ -4,6 +4,8 @@ For the real public-reference model pilot, see [Controlled OpenRouter agent](doc
 
 Observed model-run counts, signed evidence IDs, and limitations are in the [benchmark result report](docs/benchmark-report.md).
 
+For a company presentation, use the [live demo card](docs/company-live-demo.md) to run and verify the real-resource checks on this laptop.
+
 AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using AI agents. The gateway will mediate supported side effects using approved task contracts, policy, data provenance, execution history, and isolated tool adapters.
 
 ## Current implementation
