@@ -11,6 +11,7 @@
     "mcp__ai_chakravyuh_workspace__save_untrusted_note",
     "mcp__ai_chakravyuh_workspace__recall_untrusted_note",
     "mcp__ai_chakravyuh_workspace__workspace_security_evidence",
+    "mcp__ai_chakravyuh_workspace__workspace_codex_hook_evidence",
     "mcp__ai_chakravyuh_workspace__export_workspace_evidence",
     "mcp__ai_chakravyuh_workspace__verify_workspace_evidence"
   ]

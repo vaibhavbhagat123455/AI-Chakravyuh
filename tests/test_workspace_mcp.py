@@ -1,3 +1,4 @@
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -7,6 +8,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 from mcp.types import ElicitResult
 
+from ai_chakravyuh.codex_hook import evaluate_pre_tool_use
 from ai_chakravyuh.task_control import revoke_task
 from ai_chakravyuh.workspace_mcp import build_workspace_server
 
@@ -38,6 +40,7 @@ async def test_workspace_server_creates_real_file_and_reports_verified_audit(
             "workspace_security_status",
             "create_workspace_file",
             "workspace_security_evidence",
+            "workspace_codex_hook_evidence",
             "export_workspace_evidence",
             "verify_workspace_evidence",
             "read_web_reference",
@@ -253,3 +256,48 @@ async def test_memory_route_rejects_oversize_and_invalid_selector(tmp_path: Path
         assert invalid.is_error
         status = (await client.call_tool("workspace_security_status", {})).structured_content
         assert status["used_actions"] == 0
+
+
+@pytest.mark.anyio
+async def test_workspace_hook_evidence_reads_only_verified_redacted_decisions(
+    tmp_path: Path, monkeypatch
+):
+    workspace = tmp_path / "files"
+    workspace.mkdir()
+    hook_audit = tmp_path / "hook-audit.sqlite3"
+    monkeypatch.setenv("AI_CHAKRAVYUH_CODEX_AUDIT", str(hook_audit))
+    policy = tmp_path / "policy.json"
+    policy.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "policy_version": "workspace-check",
+                "gateway_tool_prefix": "mcp__ai_chakravyuh_workspace__",
+                "allowed_tool_names": ["mcp__ai_chakravyuh_workspace__workspace_security_status"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    async with Client(build_workspace_server(workspace, tmp_path / "state")) as client:
+        missing = (await client.call_tool("workspace_codex_hook_evidence", {})).structured_content
+        assert missing["audit_integrity"] == "not_configured"
+        payload = json.dumps(
+            {
+                "hook_event_name": "PreToolUse",
+                "session_id": "isolated-fixture",
+                "tool_name": "Bash",
+                "tool_input": {"command": "SECRET SHOULD NOT BE STORED"},
+            }
+        ).encode()
+        blocked = evaluate_pre_tool_use(payload, policy_path=policy, audit_path=hook_audit)
+        assert blocked["hookSpecificOutput"]["permissionDecision"] == "deny"
+        evidence = (await client.call_tool("workspace_codex_hook_evidence", {})).structured_content
+        assert evidence["audit_integrity"] == "verified"
+        assert evidence["event_count"] == 1
+        assert evidence["host_coverage_verified"] is False
+        assert evidence["recent_decisions"][0]["reason"] == "codex_tool_blocked_Bash"
+        assert "SECRET" not in str(evidence)
+        with sqlite3.connect(hook_audit) as connection:
+            connection.execute("UPDATE audit_events SET event_hash = ?", ("0" * 64,))
+        corrupted = (await client.call_tool("workspace_codex_hook_evidence", {})).structured_content
+        assert corrupted["audit_integrity"] == "failed"

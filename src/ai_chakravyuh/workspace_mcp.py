@@ -30,6 +30,7 @@ from ai_chakravyuh.budget import (
     RevokedTaskError,
 )
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
+from ai_chakravyuh.codex_hook import default_state_dir
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.credential_broker import CredentialLeaseError, SqliteCredentialBroker
 from ai_chakravyuh.document_inspection import DocumentInspectionAdapter
@@ -886,6 +887,48 @@ def build_workspace_server(
                 for event in recent[:20]
             ],
             "raw_content_stored": False,
+        }
+
+    @mcp.tool()
+    def workspace_codex_hook_evidence() -> dict[str, object]:
+        """Verify recent redacted decisions from the optional Codex tool hook."""
+        hook_path = Path(
+            os.environ.get(
+                "AI_CHAKRAVYUH_CODEX_AUDIT",
+                default_state_dir() / "codex-tool-audit.sqlite3",
+            )
+        )
+        if not hook_path.is_file():
+            return {
+                "audit_integrity": "not_configured",
+                "event_count": 0,
+                "recent_decisions": [],
+                "host_coverage_verified": False,
+            }
+        try:
+            sequence, head, recent = AuditLedger(hook_path, read_only=True).recent_snapshot(20)
+        except Exception:
+            return {
+                "audit_integrity": "failed",
+                "event_count": 0,
+                "recent_decisions": [],
+                "host_coverage_verified": False,
+            }
+        return {
+            "audit_integrity": "verified",
+            "event_count": sequence,
+            "head_sha256": head,
+            "recent_decisions": [
+                {
+                    "reason": event.reason,
+                    "occurred_at": event.occurred_at.isoformat(),
+                    "request_digest_prefix": event.request_digest[:12],
+                }
+                for event in recent
+            ],
+            "raw_tool_arguments_stored": False,
+            "host_coverage_verified": False,
+            "limitation": "A recorded decision proves only that this hook invocation ran.",
         }
 
     @mcp.tool()

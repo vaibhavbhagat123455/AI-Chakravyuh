@@ -119,13 +119,33 @@ def test_codex_hook_command_emits_codex_protocol_json(tmp_path: Path, monkeypatc
     monkeypatch.setenv("AI_CHAKRAVYUH_CODEX_AUDIT", str(audit_path))
     stdin = type("Input", (), {"buffer": BytesIO(_event("Bash"))})()
     stdout = StringIO()
+    stderr = StringIO()
     monkeypatch.setattr(sys, "stdin", stdin)
     monkeypatch.setattr(sys, "stdout", stdout)
+    monkeypatch.setattr(sys, "stderr", stderr)
 
-    assert main() == 0
+    assert main() == 2
     response = json.loads(stdout.getvalue())
     assert response["hookSpecificOutput"]["hookEventName"] == "PreToolUse"
     assert response["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "blocked tool 'Bash'" in stderr.getvalue()
+
+
+def test_codex_hook_command_allows_exact_tool_silently(tmp_path: Path, monkeypatch) -> None:
+    policy_path = tmp_path / "policy.json"
+    audit_path = tmp_path / "audit.sqlite3"
+    tool_name = "mcp__ai-chakravyuh-demo__security_status"
+    _write_policy(policy_path, [tool_name])
+    monkeypatch.setenv("AI_CHAKRAVYUH_CODEX_POLICY", str(policy_path))
+    monkeypatch.setenv("AI_CHAKRAVYUH_CODEX_AUDIT", str(audit_path))
+    monkeypatch.setattr(sys, "stdin", type("Input", (), {"buffer": BytesIO(_event(tool_name))})())
+    stdout, stderr = StringIO(), StringIO()
+    monkeypatch.setattr(sys, "stdout", stdout)
+    monkeypatch.setattr(sys, "stderr", stderr)
+    assert main() == 0
+    assert stdout.getvalue() == ""
+    assert stderr.getvalue() == ""
+    assert AuditLedger(audit_path).verify()[0] == 1
 
 
 def test_hook_doctor_checks_fixtures_without_mutating_policy(tmp_path):

@@ -192,7 +192,16 @@ def main() -> int:
     except Exception:
         response = _decision("AI Chakravyuh denied the call: the policy hook failed closed.")
     if response is not None:
-        sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+        reason = response["hookSpecificOutput"]["permissionDecisionReason"]
+        try:
+            sys.stdout.write(json.dumps(response, separators=(",", ":")) + "\n")
+        except OSError:
+            pass
+        try:
+            sys.stderr.write(reason + "\n")
+        except OSError:
+            pass
+        return 2
     return 0
 
 
