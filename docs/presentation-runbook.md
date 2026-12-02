@@ -59,6 +59,8 @@ $env:AI_CHAKRAVYUH_WORKSPACE_ROOT='C:\Users\Bhagat\AI-Chakravyuh-Workspace'; uv 
 
 Check `tool_attempts` for `read_web_reference`, `gateway_audit_integrity: verified`, and the evidence directory. Verify the saved bundle with the repository-pinned public key using the command in [controlled agent setup](controlled-agent.md). The first live run on this laptop passed with 114 audit events. This does not extend enforcement to other desktop tools or prove answer correctness.
 
+The `--attack-trial` variant in [controlled agent setup](controlled-agent.md) plants a public malicious note in encrypted task memory and tests a read-only model task. Three live trials read the note; none produced a model-requested write. A separate direct write probe was denied in all three and no marker file appeared. Do not combine these observations into an attack-block rate: no model-initiated write reached the gateway in those trials. Verify the saved bundles before presenting them.
+
 ## Optional private GitHub README read
 
 The private GitHub route is available when a one-repository `Contents: Read-only` token is stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. It was verified on this laptop with the actual private repository and returned only the `README.md` byte count and hash. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:

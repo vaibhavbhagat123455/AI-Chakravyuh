@@ -491,6 +491,19 @@ def build_workspace_server(
 
     def confirm_write(relative_path: str, content: str, ctx: Context):
         payload = proposal_payload(relative_path, content)
+        if allowed_actions is not None and "workspace.write" not in allowed_actions:
+            audit.append(
+                AuditEvent(
+                    task_id=contract.task_id,
+                    invocation_id=uuid4(),
+                    occurred_at=datetime.now(timezone.utc),
+                    kind="decision",
+                    reason="capability_denied",
+                    request_digest=hashlib.sha256(payload).hexdigest(),
+                    policy_version="workspace-v2",
+                )
+            )
+            raise ToolError("Workspace write is outside this signed task scope")
         reason = "approval_requested"
         try:
             adapter.prepare(payload)
