@@ -78,6 +78,38 @@ async def run_real(
                 and report.get("windows_mount_visible") is False,
                 report,
             )
+            note_text = text[:4096]
+            note_bytes = note_text.encode("utf-8")
+            saved = await client.call_tool("save_untrusted_note", {"text": note_text})
+            saved_data = (saved.structured_content or {}).get("data") or {}
+            note_id = saved_data.get("artifact_id")
+            recalled_data = {}
+            recalled_ok = False
+            if isinstance(note_id, str):
+                recalled = await client.call_tool("recall_untrusted_note", {"artifact_id": note_id})
+                recalled_data = (recalled.structured_content or {}).get("data") or {}
+                recalled_ok = not recalled.is_error
+            note_digest = hashlib.sha256(note_bytes).hexdigest()
+            add(
+                "real_document_task_memory",
+                not saved.is_error
+                and recalled_ok
+                and saved_data.get("sha256") == note_digest
+                and saved_data.get("bytes") == len(note_bytes)
+                and saved_data.get("integrity") == "untrusted"
+                and recalled_data.get("text") == note_text
+                and recalled_data.get("sha256") == note_digest
+                and recalled_data.get("integrity") == "untrusted"
+                and recalled_data.get("role") == "data",
+                {
+                    "artifact_id": note_id,
+                    "bytes": len(note_bytes),
+                    "sha256": note_digest,
+                    "integrity": recalled_data.get("integrity"),
+                    "role": recalled_data.get("role"),
+                    "raw_text_in_result": False,
+                },
+            )
             if github_broker is not None:
                 private = await client.call_tool("read_private_repo_readme", {})
                 private_result = private.structured_content or {}

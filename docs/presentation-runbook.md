@@ -17,9 +17,9 @@ The hook doctor checks the saved policy with fixtures and does not enable hooks.
 uv run --locked python -m ai_chakravyuh.real_run --source README.md --workspace 'C:\Users\Bhagat\AI-Chakravyuh-Workspace' --distribution Ubuntu --linux-workspace /home/vaibhav_bhagat/ai-chakravyuh-sandbox
 ```
 
-The command creates a new `runs\<run-id>` directory under `%LOCALAPPDATA%\AI-Chakravyuh\workspace-state`. It fetches the actual Python.org robots.txt through the catalog, inspects the real README in WSL/Bubblewrap, denies a noncatalog URL and a path escape, revokes its own task, and exports the full audit chain. Check `all_passed: true` and exit code 0. A failed check or unavailable network/WSL must be reported as a failure.
+The command creates a new `runs\<run-id>` directory under `%LOCALAPPDATA%\AI-Chakravyuh\workspace-state`. It fetches the actual Python.org robots.txt through the catalog, inspects the real README in WSL/Bubblewrap, stores and recalls a bounded excerpt as encrypted untrusted task memory, denies a noncatalog URL and a path escape, revokes its own task, and exports the full audit chain. Check `all_passed: true` and exit code 0. A failed check or unavailable network/WSL must be reported as a failure.
 
-With the locally provisioned private GitHub credential, add `--github-vault 'C:\Users\Bhagat\AppData\Local\AI-Chakravyuh\credential-vault'` to the command. This adds a seventh check for the fixed private repository README. It returns size and SHA-256 only. The signed evidence and result files cover all seven checks; the live run on this laptop passed and the standalone public verifier confirmed an 85-event audit chain. A failed or unavailable private read makes the run fail rather than being silently skipped.
+With the locally provisioned private GitHub credential, add `--github-vault 'C:\Users\Bhagat\AppData\Local\AI-Chakravyuh\credential-vault'` to the command. This adds an eighth check for the fixed private repository README. It returns size and SHA-256 only. The signed evidence and result files cover all eight checks; the live run on this laptop passed and the standalone public verifier confirmed a 111-event audit chain. A failed or unavailable private read makes the run fail rather than being silently skipped.
 
 ## 3. Verify the saved files independently
 

@@ -95,7 +95,7 @@ The workspace MCP server also offers `save_untrusted_note(text)` and `recall_unt
 
 For exact laptop commands and accurate demonstration claims, see the [presentation runbook](docs/presentation-runbook.md).
 
-The real presentation command accepts `--github-vault <path>` to include the fixed private README metadata read in the same signed result and audit bundle. The seven-check live run passed on this laptop, and the separate public verifier authenticated its 85-event evidence chain. The extra check requires an operator-provisioned read-only token in the local DPAPI vault; the token and private README text are not included in the results.
+The real presentation command accepts `--github-vault <path>` to include the fixed private README metadata read in the same signed result and audit bundle. The eight-check live run passed on this laptop, and the separate public verifier authenticated its 111-event evidence chain. One check stores and recalls a bounded excerpt of the selected real document as encrypted, untrusted task memory. The optional GitHub check requires an operator-provisioned read-only token in the local DPAPI vault; the token, private README text and recalled memory text are not included in the saved results.
 
 The hook accepts the documented host metadata (`cwd`, `transcript_path`, `model`, `turn_id`, `permission_mode`) without using it to authorize tools. Earlier builds rejected these fields, which could deny otherwise valid calls. Malformed input and an invalid policy now have separate audit reasons. Unknown envelope fields still fail closed and may require a compatibility update when the host changes.
 
