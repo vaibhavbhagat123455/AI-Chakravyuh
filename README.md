@@ -93,6 +93,8 @@ The fixed private GitHub README reader is an optional workspace MCP route. Set `
 
 For exact laptop commands and accurate demonstration claims, see the [presentation runbook](docs/presentation-runbook.md).
 
+The real presentation command accepts `--github-vault <path>` to include the fixed private README metadata read in the same signed result and audit bundle. The seven-check live run passed on this laptop, and the separate public verifier authenticated its 85-event evidence chain. The extra check requires an operator-provisioned read-only token in the local DPAPI vault; the token and private README text are not included in the results.
+
 The hook accepts the documented host metadata (`cwd`, `transcript_path`, `model`, `turn_id`, `permission_mode`) without using it to authorize tools. Earlier builds rejected these fields, which could deny otherwise valid calls. Malformed input and an invalid policy now have separate audit reasons. Unknown envelope fields still fail closed and may require a compatibility update when the host changes.
 
 Run `uv run --locked python -m ai_chakravyuh.hook_doctor` to check the saved policy against documented hook fixtures. It uses temporary audit storage, leaves desktop settings untouched, and does **not** prove live host coverage. For a workspace-only policy, review `examples/codex/workspace-tool-policy.example.json` and validate it with `--policy examples/codex/workspace-tool-policy.example.json`. Verify actual host tool names before installing; a prefix alone does not allow any tool. Enabling this policy denies covered shell/edit tools, including development tools, so use a separate presentation session after development. The hook remains opt-in; the repository does not enable it automatically.

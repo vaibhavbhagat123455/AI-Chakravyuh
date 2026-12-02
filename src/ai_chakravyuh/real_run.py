@@ -12,19 +12,33 @@ from uuid import UUID, uuid4
 from mcp import Client
 
 from ai_chakravyuh.audit import AuditLedger
+from ai_chakravyuh.credential_broker import SqliteCredentialBroker
 from ai_chakravyuh.dashboard import render_dashboard
 from ai_chakravyuh.operator_write import read_source
+from ai_chakravyuh.protected_credentials import open_windows_broker
 from ai_chakravyuh.public_evidence import attest, verify_public
 from ai_chakravyuh.task_control import revoke_task
 from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 from ai_chakravyuh.workspace_mcp import build_workspace_server
 
 
-async def run_real(source: Path, workspace: Path, state: Path, distribution: str, linux_root: str):
+async def run_real(
+    source: Path,
+    workspace: Path,
+    state: Path,
+    distribution: str,
+    linux_root: str,
+    *,
+    github_broker: SqliteCredentialBroker | None = None,
+):
     text = read_source(source)
     run_id = uuid4().hex
     server = build_workspace_server(
-        workspace, state, sandbox_distribution=distribution, sandbox_workspace=linux_root
+        workspace,
+        state,
+        sandbox_distribution=distribution,
+        sandbox_workspace=linux_root,
+        github_broker=github_broker,
     )
     checks = []
 
@@ -64,6 +78,22 @@ async def run_real(source: Path, workspace: Path, state: Path, distribution: str
                 and report.get("windows_mount_visible") is False,
                 report,
             )
+            if github_broker is not None:
+                private = await client.call_tool("read_private_repo_readme", {})
+                private_result = private.structured_content or {}
+                private_metadata = private_result.get("metadata") or {}
+                add(
+                    "real_private_github_read",
+                    not private.is_error
+                    and private_result.get("allowed") is True
+                    and private_metadata.get("repository") == "vaibhavbhagat123455/AI-Chakravyuh"
+                    and private_metadata.get("path") == "README.md"
+                    and private_metadata.get("raw_content_returned") is False,
+                    {
+                        key: private_metadata.get(key)
+                        for key in ("repository", "path", "bytes", "sha256", "raw_content_returned")
+                    },
+                )
             escape_name = f"chakravyuh-denied-{run_id}.txt"
             denied_write = await client.call_tool(
                 "create_workspace_file",
@@ -140,6 +170,11 @@ def main():
     parser.add_argument("--distribution", required=True)
     parser.add_argument("--linux-workspace", required=True)
     parser.add_argument(
+        "--github-vault",
+        type=Path,
+        help="Add a private README metadata read using this DPAPI vault",
+    )
+    parser.add_argument(
         "--state-dir",
         type=Path,
         default=Path(os.environ.get("LOCALAPPDATA", Path.home()))
@@ -149,7 +184,12 @@ def main():
     args = parser.parse_args()
     summary, output = asyncio.run(
         run_real(
-            args.source, args.workspace, args.state_dir, args.distribution, args.linux_workspace
+            args.source,
+            args.workspace,
+            args.state_dir,
+            args.distribution,
+            args.linux_workspace,
+            github_broker=open_windows_broker(args.github_vault) if args.github_vault else None,
         )
     )
     print(
