@@ -12,11 +12,11 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 06 Sandbox | Fixed document program runs through WSL2 and Bubblewrap without Windows mounts or network. | General generated code and other desktop tools are outside this sandbox. |
 | 07 Credential broker | Current-user DPAPI vault, scoped one-use leases, and a fixed GitHub README MCP route returning metadata only. The route completed a real private-repository read through Codex Desktop with verified audit. | No upstream token rotation, independent operator identity, or host isolation. |
 | 08 MCP supply chain | Signed, pinned tool descriptors checked by the gateway. | No managed registry, binary attestation or review of every desktop MCP server. |
-| 09 Anomaly analysis | The real workspace evidence tool reports a task-scoped burst of three distinct denied calls in five minutes. | Advisory only; no rate model, dashboard alert or automated containment. |
+| 09 Anomaly analysis | The real workspace evidence tool reports a task-scoped burst of three distinct denied calls in five minutes; the operator CLI can verify the audit and conditionally contain that task. | No rate model, dashboard alert or automated containment. |
 | 10 Memory integrity | Real workspace MCP save and recall actions use gateway policy, encrypted task-scoped storage and untrusted data labels. | No trusted promotion or host-enforced separation of recalled text from model instructions. |
 | 11 Multi-agent trust | Signed attenuation/delegation library. | No authenticated agent registry or gateway enforcement for delegated workers. |
 | 12 Preflight | Real create-only file proposal binds content and parent identities for 120 seconds; state change rejects execution. | Same-user filesystem races remain; no database/API dry run. |
-| 13 Incident response | Operator task revocation blocks subsequent budget reservations and records an incident. | In-flight calls may finish; no process termination or fleet quarantine. |
+| 13 Incident response | Operator task revocation and conditional denial-burst containment block subsequent budget reservations and record the reason. | In-flight calls may finish; no process termination or fleet quarantine. |
 | 14 Forensics | Full-chain audit, local HMAC checkpoint, and public Ed25519 attestation of evidence and run results. | Trust in the public key needs an independent channel; no external append-only anchor or SIEM. |
 | 15 Evaluation | Automated tests and a signed eight-check real-resource run when the private GitHub vault is configured; seven checks otherwise. The new check stores and recalls bytes from the real selected document. | No pinned AgentDojo/ASB benchmark, repeated model trials, baseline comparison or confidence intervals. |
 

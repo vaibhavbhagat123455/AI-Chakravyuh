@@ -72,7 +72,7 @@ The first deterministic ablation fixes eight proposed actions and their expected
 
 ## Modules 9 and 13: anomaly signal and containment
 
-The first detector counts distinct denied invocations for one task within a five-minute window; duplicate stage events, older requests, and other tasks do not count. A trusted operator service verifies the audit chain, records an incident signal, revokes the task in the reservation database, and records containment. Subsequent reservations fail. This service is intentionally absent from the unauthenticated synthetic MCP interface, where agent-controlled denials could otherwise cause a denial of service. An authenticated operator interface, incident queue, cancellation of in-flight work and configurable policy are future work.
+The detector counts distinct denied invocations for one task within a five-minute window; duplicate stage events, older requests, and other tasks do not count. The workspace evidence tool exposes this as an advisory signal. An operator-only terminal command verifies the full audit chain, conditionally revokes an exact task after a detected burst, and records `operator_denial_burst_contained`. Subsequent reservations fail. No agent-facing MCP tool can trigger containment, since agent-controlled denials could otherwise cause a denial of service. The older trusted service also supports this pattern in local tests. An authenticated operator interface, incident queue, cancellation of in-flight work and configurable policy remain future work.
 
 ## Module 8: MCP tool descriptor approval
 
