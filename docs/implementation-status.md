@@ -20,7 +20,7 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 14 Forensics | Full-chain audit, local HMAC checkpoint, and public Ed25519 attestation of evidence and run results. | Trust in the public key needs an independent channel; no external append-only anchor or SIEM. |
 | 15 Evaluation | 221 automated tests at this revision and a six-check real-resource presentation run. | No pinned AgentDojo/ASB benchmark, repeated model trials, baseline comparison or confidence intervals. |
 
-The integration is a controlled local prototype, about **60% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The six real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation and signed evidence. They do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
+The integration is a controlled local prototype, about **65% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The six real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation and signed evidence. A separate live check reads only metadata from this private GitHub repository. These runs do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
 
 ## Next engineering gates
 
