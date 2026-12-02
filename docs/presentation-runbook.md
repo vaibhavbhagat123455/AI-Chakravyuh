@@ -43,6 +43,16 @@ uv run --locked python -m ai_chakravyuh.operator_write --source README.md --file
 
 Use a new filename each time. The tool refuses overwrites and a stale preflight. The terminal is not an independently authenticated approver against another process under the same Windows user.
 
+## Optional private GitHub README read
+
+The private GitHub route is available only when a one-repository `Contents: Read-only` token has been stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:
+
+```text
+uv run --locked python -m ai_chakravyuh.credential_admin store --credential-id github-readonly --tenant-id local-tenant --action github.read --resource "github:vaibhavbhagat123455/AI-Chakravyuh:README.md"
+```
+
+At the hidden `Credential` prompt, paste the token and press Enter. Never put it in chat or a command argument. The command reports only whether storage succeeded. The actual private read and desktop tool discovery still need live verification after the credential exists.
+
 ## Claims to make accurately
 
 - Demonstrated: exact gateway routes, real public HTTPS read, real local document inspection in WSL, real create-only workspace write after terminal approval, path and catalog denial, task revocation, audit integrity, public evidence signature.
