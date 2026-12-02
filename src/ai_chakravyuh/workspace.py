@@ -118,6 +118,24 @@ class LocalWorkspaceFileAdapter:
         digest = hashlib.sha256(encoded).hexdigest()
         return f"created:{relative_path}:bytes={len(encoded)}:sha256={digest}"
 
+    def preflight_state(self, payload: bytes) -> str:
+        """Fingerprint the exact proposal and existing parent identities without a write."""
+        target, _ = self.prepare(payload)
+        parents = []
+        cursor = target.parent
+        while True:
+            metadata = cursor.lstat()
+            parents.append((metadata.st_dev, metadata.st_ino, metadata.st_mode))
+            if cursor == self._root:
+                break
+            cursor = cursor.parent
+        state = json.dumps(
+            {"payload_sha256": hashlib.sha256(payload).hexdigest(), "parents": parents},
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+        return hashlib.sha256(state).hexdigest()
+
     @staticmethod
     def _is_link(path: Path) -> bool:
         try:

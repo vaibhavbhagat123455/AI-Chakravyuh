@@ -40,6 +40,7 @@ from ai_chakravyuh.gateway import (
 )
 from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.policy_proof import ForbiddenRoute
+from ai_chakravyuh.preflight import PreflightFileAdapter
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.sandbox import SandboxPolicyError, SandboxUnavailableError
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
@@ -73,6 +74,7 @@ def build_workspace_server(
     if state_dir.is_relative_to(workspace_root) or workspace_root.is_relative_to(state_dir):
         raise ValueError("workspace and security state directories must be separate")
     adapter = LocalWorkspaceFileAdapter(workspace_root, max_bytes=_MAX_CONTENT_BYTES)
+    preflight = PreflightFileAdapter(adapter)
     if bool(sandbox_distribution) != bool(sandbox_workspace):
         raise ValueError("Set both sandbox distribution and Linux workspace, or neither")
     inspector = (
@@ -278,7 +280,7 @@ def build_workspace_server(
         adapters={
             **web_bindings,
             ("workspace.write", "workspace:files", "workspace:local"): ApprovedToolBinding(
-                adapter, "local-workspace-server", descriptor, approval
+                preflight, "local-workspace-server", descriptor, approval
             ),
         },
     )
@@ -318,6 +320,7 @@ def build_workspace_server(
             if hashlib.sha256(payload).hexdigest() in consumed_proposals:
                 reason = "approval_replayed"
                 raise ToolError("This exact proposal was already consumed in this server session.")
+            staged = preflight.stage(payload)
         except WorkspaceWriteError as exc:
             reason = "adapter_failed"
             raise ToolError(str(exc)) from None
@@ -334,7 +337,12 @@ def build_workspace_server(
                 )
             )
         return Elicit(
-            approval_message(relative_path, content, str(workspace_root)), WriteConfirmation
+            approval_message(relative_path, content, str(workspace_root))
+            + "\nPreflight state SHA-256: "
+            + staged.state_sha256
+            + "\nValid for at most 120 seconds. Parent identities and target absence "
+            + "are rechecked.",
+            WriteConfirmation,
         )
 
     @mcp.tool()
@@ -352,6 +360,7 @@ def build_workspace_server(
             "document_sandbox": "configured" if inspector else "not configured",
             "approval_mode": "explicit host confirmation required for each write",
             "approval_trust": "MCP client response; no independent approver authentication",
+            "preflight": "single-use; exact payload and parent identities; 120-second maximum",
             "task_id": str(contract.task_id),
             "revoked": budget.is_task_revoked(contract.task_id),
             "used_actions": budget.used(contract.task_id),
@@ -520,6 +529,7 @@ def build_workspace_server(
             approval_reason = "approval_declined"
         record("approval", approval_reason)
         if approval_reason != "approval_accepted":
+            preflight.discard(payload)
             return {
                 "allowed": False,
                 "reason": approval_reason,
