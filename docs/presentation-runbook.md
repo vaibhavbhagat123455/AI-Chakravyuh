@@ -45,13 +45,13 @@ Use a new filename each time. The tool refuses overwrites and a stale preflight.
 
 ## Optional private GitHub README read
 
-The private GitHub route is available only when a one-repository `Contents: Read-only` token has been stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:
+The private GitHub route is available when a one-repository `Contents: Read-only` token is stored locally and the workspace MCP server is launched with `AI_CHAKRAVYUH_GITHUB_VAULT` pointing to `%LOCALAPPDATA%\AI-Chakravyuh\credential-vault`. It was verified on this laptop with the actual private repository and returned only the `README.md` byte count and hash. In **Command Prompt**, use double quotes around the scope. Single quotes are literal characters in `cmd.exe` and make the scope invalid. Do not add a trailing backslash:
 
 ```text
 uv run --locked python -m ai_chakravyuh.credential_admin store --credential-id github-readonly --tenant-id local-tenant --action github.read --resource "github:vaibhavbhagat123455/AI-Chakravyuh:README.md"
 ```
 
-At the hidden `Credential` prompt, paste the token and press Enter. Never put it in chat or a command argument. The command reports only whether storage succeeded. The actual private read and desktop tool discovery still need live verification after the credential exists.
+At the hidden `Credential` prompt, paste the token and press Enter. Never put it in chat or a command argument. The command reports only whether storage succeeded. After the desktop MCP connection reloads, call `workspace_security_status` and then `read_private_repo_readme`. The desktop tool discovery remains to be checked separately; a successful direct MCP run does not prove another client or tool path is mediated.
 
 ## Claims to make accurately
 

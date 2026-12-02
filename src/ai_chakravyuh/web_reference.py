@@ -26,8 +26,8 @@ class WebReferenceError(ValueError):
     pass
 
 
-def public_addresses(host: str):
-    records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+def public_addresses(host: str, *, family: int = 0):
+    records = socket.getaddrinfo(host, 443, family=family, type=socket.SOCK_STREAM)
     if not records:
         raise WebReferenceError("reference DNS returned no addresses")
     for family, _, _, _, address in records:
@@ -53,9 +53,13 @@ def public_addresses(host: str):
 
 
 class PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def __init__(self, *args, ipv4_only: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._ipv4_only = ipv4_only
+
     def connect(self):
         # The only DNS lookup occurs here, then the socket connects to that exact address.
-        records = public_addresses(self.host)
+        records = public_addresses(self.host, family=socket.AF_INET if self._ipv4_only else 0)
         family, socktype, protocol, _, address = records[0]
         raw = socket.socket(family, socktype, protocol)
         raw.settimeout(self.timeout)

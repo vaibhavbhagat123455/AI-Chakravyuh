@@ -80,6 +80,18 @@ def test_private_and_translated_dns_rejected(monkeypatch, address):
         web.public_addresses("example.org")
 
 
+def test_ipv4_only_resolution_checks_only_selected_family(monkeypatch):
+    calls = []
+
+    def resolve(host, port, *, family, type):
+        calls.append(family)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("1.1.1.1", 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    assert web.public_addresses("example.org", family=socket.AF_INET)[0][4][0] == "1.1.1.1"
+    assert calls == [socket.AF_INET]
+
+
 def test_connection_pins_dns_and_preserves_tls_hostname(monkeypatch):
     addresses = []
     lookups = []

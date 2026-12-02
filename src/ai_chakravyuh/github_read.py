@@ -13,7 +13,7 @@ from uuid import UUID, uuid4
 from ai_chakravyuh.credential_broker import CredentialLeaseError, SqliteCredentialBroker
 from ai_chakravyuh.forensics import _unique_object
 from ai_chakravyuh.gateway import AdapterOutput
-from ai_chakravyuh.web_reference import PinnedHTTPSConnection
+from ai_chakravyuh.web_reference import PinnedHTTPSConnection, WebReferenceError
 
 _RESOURCE = "github:vaibhavbhagat123455/AI-Chakravyuh:README.md"
 _PATH = "/repos/vaibhavbhagat123455/AI-Chakravyuh/contents/README.md"
@@ -45,7 +45,9 @@ class GitHubReadmeAdapter:
     def _default_connection():
         context = ssl.create_default_context()
         context.set_alpn_protocols(["http/1.1"])
-        return PinnedHTTPSConnection("api.github.com", 443, timeout=10, context=context)
+        return PinnedHTTPSConnection(
+            "api.github.com", 443, timeout=10, context=context, ipv4_only=True
+        )
 
     def execute(self, payload: bytes) -> AdapterOutput:
         if payload != b"":
@@ -116,7 +118,7 @@ class GitHubReadmeAdapter:
                 or (size_header is not None and len(raw) != int(size_header))
             ):
                 raise GitHubReadError("GitHub response length is invalid")
-        except (OSError, http.client.HTTPException) as exc:
+        except (OSError, http.client.HTTPException, WebReferenceError) as exc:
             raise GitHubReadError("GitHub connection failed") from exc
         finally:
             deadline.cancel()
