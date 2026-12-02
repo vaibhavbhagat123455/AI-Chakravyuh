@@ -10,7 +10,7 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 04 Capabilities and identity | Task-bound, short-lived request capabilities and replay/budget controls. | Local `user_id` and `agent_id` are configured identities, not authenticated desktop principals. |
 | 05 Formal verification | Z3 checks configured forbidden routes in a finite abstraction before dispatch. | No proof of Python code, host containment or arbitrary future policy states. |
 | 06 Sandbox | Fixed document program runs through WSL2 and Bubblewrap without Windows mounts or network. | General generated code and other desktop tools are outside this sandbox. |
-| 07 Credential broker | Current-user DPAPI vault and scoped one-use leases; no real secrets stored. | No real provider adapter uses leases; no upstream token rotation. |
+| 07 Credential broker | Current-user DPAPI vault, scoped one-use leases, and a tested fixed GitHub README reader that returns metadata only. No real token is stored. | The GitHub adapter is not yet attached to the real MCP gateway or tested against the private repository; no upstream token rotation. |
 | 08 MCP supply chain | Signed, pinned tool descriptors checked by the gateway. | No managed registry, binary attestation or review of every desktop MCP server. |
 | 09 Anomaly analysis | The real workspace evidence tool reports a task-scoped burst of three distinct denied calls in five minutes. | Advisory only; no rate model, dashboard alert or automated containment. |
 | 10 Memory integrity | Encrypted, labeled, task-scoped memory library. | No real workspace MCP memory action or trusted promotion workflow. |

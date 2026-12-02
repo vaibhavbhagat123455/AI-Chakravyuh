@@ -89,6 +89,8 @@ The Codex Desktop host supports local stdio MCP servers. After installing depend
 
 For a module-by-module account of what is implemented and what remains, see [implementation status](docs/implementation-status.md). The working presentation path uses real web and local document resources; the broader industrial deployment described in the blueprint is still work in progress.
 
+The fixed private GitHub README reader is a tested adapter component that redeems a scoped credential lease and returns only file metadata. The repository is private and unauthenticated GitHub API access returned 404, so this component is not yet attached to the real MCP gateway or presented as a live GitHub test. Never put a token in chat, source code, a command argument, or a Git remote URL.
+
 For exact laptop commands and accurate demonstration claims, see the [presentation runbook](docs/presentation-runbook.md).
 
 The hook accepts the documented host metadata (`cwd`, `transcript_path`, `model`, `turn_id`, `permission_mode`) without using it to authorize tools. Earlier builds rejected these fields, which could deny otherwise valid calls. Malformed input and an invalid policy now have separate audit reasons. Unknown envelope fields still fail closed and may require a compatibility update when the host changes.
