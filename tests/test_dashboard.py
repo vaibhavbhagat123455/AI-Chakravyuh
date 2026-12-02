@@ -1,10 +1,12 @@
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from mcp import Client
 
-from ai_chakravyuh.audit import AuditIntegrityError
+from ai_chakravyuh.audit import AuditEvent, AuditIntegrityError, AuditLedger
 from ai_chakravyuh.dashboard import render_dashboard
 from ai_chakravyuh.demo_mcp import build_demo_server
 from ai_chakravyuh.workspace_mcp import build_workspace_server
@@ -69,3 +71,32 @@ async def test_workspace_dashboard_distinguishes_completions_and_failures(
     assert 'Failed executions</div><div class="value" style="font-size: 22px">1' in html
     assert "private content" not in html
     assert "replacement" not in html.replace("history replacement", "")
+
+
+def test_dashboard_task_view_does_not_mix_other_tasks_or_claim_unknown_completion(tmp_path):
+    ledger = AuditLedger(tmp_path / "audit.sqlite3")
+    ledger.initialize()
+    task = uuid4()
+    for task_id, kind, reason in [
+        (task, "execution_started", "dispatching"),
+        (uuid4(), "outcome", "executed"),
+    ]:
+        ledger.append(
+            AuditEvent(
+                task_id=task_id,
+                invocation_id=uuid4(),
+                occurred_at=datetime.now(timezone.utc),
+                kind=kind,
+                reason=reason,
+                request_digest="a" * 64,
+                policy_version="test-v1",
+            )
+        )
+    html = render_dashboard(
+        tmp_path, tmp_path / "dashboard.html", workspace=True, task_id=task
+    ).read_text()
+    assert f"Task {task}" in html
+    assert 'Recorded completions</div><div class="value">0' in html
+    assert "without a terminal record in this view: <strong>1" in html
+    assert "2 chained events" in html
+    assert "HTML itself is not signed" in html

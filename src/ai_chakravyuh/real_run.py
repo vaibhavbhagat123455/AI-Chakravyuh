@@ -115,7 +115,7 @@ async def run_real(source: Path, workspace: Path, state: Path, distribution: str
     output.mkdir(parents=True, exist_ok=False)
     (output / "evidence.json").write_text(bundle, encoding="utf-8")
     (output / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    render_dashboard(state, output / "dashboard.html", workspace=True)
+    render_dashboard(state, output / "dashboard.html", workspace=True, task_id=task_id)
     return summary, output
 
 

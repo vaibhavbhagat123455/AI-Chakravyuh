@@ -79,3 +79,19 @@ def test_checkpoint_signature_tampering_is_detected(tmp_path: Path) -> None:
     tampered = checkpoint.model_copy(update={"head_hash": "f" * 64})
     with pytest.raises(AuditIntegrityError, match="signature"):
         ledger.verify_checkpoint(tampered, {"anchor-key": KEY})
+
+
+def test_filtered_snapshot_verifies_other_tasks_too(tmp_path):
+    path = tmp_path / "audit.sqlite3"
+    ledger = AuditLedger(path)
+    ledger.initialize()
+    selected = event()
+    ledger.append(selected)
+    other = ledger.append(event("destination_out_of_scope"))
+    sequence, head, events = ledger.recent_snapshot(1, task_id=selected.task_id)
+    assert (sequence, head) == (2, other.event_hash)
+    assert events == [selected]
+    with sqlite3.connect(path) as connection:
+        connection.execute("UPDATE audit_events SET event_hash = ? WHERE sequence = 2", ("f" * 64,))
+    with pytest.raises(AuditIntegrityError):
+        ledger.recent_snapshot(1, task_id=selected.task_id)

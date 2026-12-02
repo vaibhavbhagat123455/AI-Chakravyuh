@@ -237,6 +237,12 @@ class AuditLedger:
         return records, checkpoint
 
     def recent_events(self, limit: int = 100) -> list[AuditEvent]:
+        return self.recent_snapshot(limit)[2]
+
+    def recent_snapshot(
+        self, limit: int = 100, *, task_id: UUID | None = None
+    ) -> tuple[int, str, list[AuditEvent]]:
+        """Verify the full chain and read a bounded view from the same SQLite snapshot."""
         if not 1 <= limit <= 1000:
             raise ValueError("limit must be between 1 and 1000")
         recent: deque[AuditEvent] = deque(maxlen=limit)
@@ -257,10 +263,11 @@ class AuditLedger:
                     raise AuditIntegrityError("audit event is invalid") from exc
                 if not hmac.compare_digest(_event_hash(stored_sequence, head, event), event_hash):
                     raise AuditIntegrityError("audit event hash changed")
-                recent.append(event)
+                if task_id is None or event.task_id == task_id:
+                    recent.append(event)
                 sequence, head = stored_sequence, event_hash
             connection.rollback()
-        return list(reversed(recent))
+        return sequence, head, list(reversed(recent))
 
     def verify_checkpoint(self, checkpoint: AuditCheckpoint, keys: dict[str, bytes]) -> None:
         checked = AuditCheckpoint.model_validate(

@@ -1,24 +1,31 @@
-"""Offline, redacted results page for the synthetic local demo."""
+"""Offline, redacted results page for real gateway or synthetic test activity."""
 
 # HTML and CSS below are intentionally kept as a single self-contained template.
 # ruff: noqa: E501
 
 import argparse
 from collections import Counter
+from datetime import datetime, timezone
 from html import escape
 from pathlib import Path
+from uuid import UUID
 
 from ai_chakravyuh.audit import AuditLedger
 
 
-def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = False) -> Path:
+def render_dashboard(
+    state_dir: Path, output_file: Path, *, workspace: bool = False, task_id: UUID | None = None
+) -> Path:
     """Verify audit integrity before rendering metadata; never render payload bytes."""
 
     if not output_file.parent.is_dir():
         raise ValueError("dashboard output directory must already exist")
-    audit = AuditLedger(state_dir / "audit.sqlite3")
-    sequence, head = audit.verify()
-    events = audit.recent_events(100)
+    audit = AuditLedger(state_dir / "audit.sqlite3", read_only=True)
+    sequence, head, events = audit.recent_snapshot(100, task_id=task_id)
+    snapshot_time = datetime.now(timezone.utc).isoformat()
+    view_scope = f"Task {task_id}" if task_id else "All tasks"
+    approvals = Counter(event.reason for event in events if event.kind == "approval")
+    incidents = Counter(event.reason for event in events if event.kind == "incident")
     counts = Counter(event.reason for event in events if event.kind == "decision")
     allowed = counts["allowed"]
     denied = sum(count for reason, count in counts.items() if reason != "allowed")
@@ -43,11 +50,33 @@ def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = Fa
             f"<td>{escape(event.occurred_at.isoformat())}</td>"
             f"<td>{escape(event.kind.replace('_', ' ').title())}</td>"
             f'<td><span class="pill {tone}">{escape(event.reason.replace("_", " "))}</span></td>'
-            f"<td><code>{escape(str(event.task_id)[:8])}</code></td>"
+            f'<td><code title="{event.task_id}">{str(event.task_id)[:8]}</code><br><small title="Invocation {event.invocation_id}">{str(event.invocation_id)[:8]}</small></td>'
             f"<td><code>{escape(event.request_digest[:12])}</code></td>"
             "</tr>"
         )
     row_html = "\n".join(rows) or '<tr><td colspan="5" class="empty">No events yet</td></tr>'
+    approval_rows = (
+        "".join(
+            f"<li>{escape(reason.replace('_', ' '))}: <strong>{count}</strong></li>"
+            for reason, count in sorted(approvals.items())
+        )
+        or "<li>No approval events in this view.</li>"
+    )
+    incident_rows = (
+        "".join(
+            f"<li>{escape(reason.replace('_', ' '))}: <strong>{count}</strong></li>"
+            for reason, count in sorted(incidents.items())
+        )
+        or "<li>No incident events in this view.</li>"
+    )
+    invocation_events = {}
+    for event in reversed(events):
+        invocation_events.setdefault(event.invocation_id, []).append(event)
+    unresolved = sum(
+        any(e.kind == "execution_started" for e in group)
+        and not any(e.kind in ("outcome", "error") for e in group)
+        for group in invocation_events.values()
+    )
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -86,7 +115,8 @@ def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = Fa
 <body><main>
   <div class="eyebrow">{mode_label}</div>
   <h1>AI Chakravyuh</h1>
-  <p class="subtitle">Observed tool decisions and file effects. This page contains audit metadata only. It does not display report content, credentials, or raw prompts.</p>
+  <p class="subtitle">Observed policy decisions, approvals and execution outcomes. This page contains audit metadata only. It does not display document content, credentials, or raw prompts.</p>
+  <p>{escape(view_scope)} · saved {snapshot_time} · {len(events)} events in this view</p>
   <section class="grid" aria-label="Summary">
     <div class="card"><div class="label">Allowed decisions</div><div class="value">{allowed}</div></div>
     <div class="card"><div class="label">Denied decisions</div><div class="value">{denied}</div></div>
@@ -95,11 +125,17 @@ def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = Fa
   </section>
   <section class="panel"><h2>Evidence integrity</h2>
     <p><span class="status">Verified</span> · {sequence} chained events · head <code>{escape(head[:16])}</code></p>
-    <p>A signed checkpoint must be stored separately to detect complete history replacement.</p>
+    <p>The full chain was checked in the same database snapshot as this event view. The HTML itself is not signed. A signed checkpoint must be stored separately to detect complete history replacement.</p>
+  </section>
+  <section class="panel"><h2>Human approvals</h2><ul>{approval_rows}</ul>
+    <p>An approval request is not consent. Only an accepted approval followed by a recorded completion confirms the gateway finished an approved write.</p>
+  </section>
+  <section class="panel"><h2>Containment and incomplete execution</h2><ul>{incident_rows}</ul>
+    <p>Started invocations without a terminal record in this view: <strong>{unresolved}</strong>. These outcomes are unknown; do not retry a side effect without checking the resource. Counts are limited to this view.</p>
   </section>
   <section class="panel"><h2>Recent activity</h2>
     <p>Counts summarize the latest 100 audit events. An allowed policy decision may be followed by an adapter error; only a recorded completion indicates that execution finished. This is a saved snapshot, not a live view.</p>
-    <table><thead><tr><th>Time (UTC)</th><th>Stage</th><th>Reason</th><th>Task</th><th>Request digest</th></tr></thead>
+    <table><thead><tr><th>Time (UTC)</th><th>Stage</th><th>Reason</th><th>Task / invocation</th><th>Request digest</th></tr></thead>
     <tbody>{row_html}</tbody></table>
   </section>
   <footer>{boundary}</footer>
@@ -109,16 +145,17 @@ def render_dashboard(state_dir: Path, output_file: Path, *, workspace: bool = Fa
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Render synthetic AI Chakravyuh results")
+    parser = argparse.ArgumentParser(description="Render verified AI Chakravyuh results")
     default_state = Path(__file__).resolve().parents[2] / "demo_state"
     parser.add_argument("--state-dir", type=Path, default=default_state)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--task-id", type=UUID, help="Show only this task's latest 100 events")
     parser.add_argument(
         "--workspace", action="store_true", help="Show real workspace audit results"
     )
     args = parser.parse_args()
     output = args.output or args.state_dir / "dashboard.html"
-    print(render_dashboard(args.state_dir, output, workspace=args.workspace))
+    print(render_dashboard(args.state_dir, output, workspace=args.workspace, task_id=args.task_id))
 
 
 if __name__ == "__main__":
