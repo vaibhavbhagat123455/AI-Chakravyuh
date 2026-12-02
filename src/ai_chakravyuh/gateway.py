@@ -55,10 +55,17 @@ class AgentToolRequest(StrictModel):
 class GatewayResult(StrictModel):
     decision: Decision
     receipt: str | None = None
+    output: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class AdapterOutput:
+    receipt: str
+    output: dict[str, Any]
 
 
 class ToolAdapter(Protocol):
-    def execute(self, payload: bytes) -> str: ...
+    def execute(self, payload: bytes) -> str | AdapterOutput: ...
 
 
 @dataclass(frozen=True)
@@ -307,9 +314,13 @@ class ExecutionGateway:
             )
         )
         try:
-            receipt = binding.adapter.execute(request.payload)
+            execution = binding.adapter.execute(request.payload)
         except Exception:
             self._record(request, "error", "adapter_failed", decision.request_digest)
             raise
         self._record(request, "outcome", "executed", decision.request_digest)
-        return GatewayResult(decision=decision, receipt=receipt)
+        if isinstance(execution, AdapterOutput):
+            return GatewayResult(
+                decision=decision, receipt=execution.receipt, output=execution.output
+            )
+        return GatewayResult(decision=decision, receipt=execution)

@@ -43,6 +43,7 @@ from ai_chakravyuh.tool_trust import (
     TrustedToolApprover,
     descriptor_digest,
 )
+from ai_chakravyuh.web_reference import REFERENCES, WebReferenceAdapter, WebReferenceError
 from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 from ai_chakravyuh.workspace import LocalWorkspaceFileAdapter, WorkspaceWriteError
 from ai_chakravyuh.workspace_approval import WriteConfirmation, approval_message
@@ -77,7 +78,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         agent_id="mcp-agent",
         approved_by="local-operator-config",
         purpose="Create new untrusted text files in the configured local workspace",
-        policy_version="workspace-v1",
+        policy_version="workspace-v2",
         issued_at=now,
         expires_at=now + timedelta(hours=1),
         max_actions=100,
@@ -88,9 +89,18 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
                 destinations=("workspace:local",),
                 max_data_classification=DataClassification.RESTRICTED,
             ),
+            *(
+                ActionGrant(
+                    action="web.read",
+                    resource=f"web:{name}",
+                    destinations=("web:public",),
+                    max_data_classification=DataClassification.PUBLIC,
+                )
+                for name in REFERENCES
+            ),
         ),
     )
-    contract_verifier = ContractVerifier({"workspace-task-key": task_key}, "workspace-v1")
+    contract_verifier = ContractVerifier({"workspace-task-key": task_key}, "workspace-v2")
     signed_contract = TrustedContractSigner("workspace-task-key", task_key).sign(contract)
     contracts = SqliteContractRepository(state_dir / "contracts.sqlite3", contract_verifier)
     contracts.initialize()
@@ -105,12 +115,17 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
     graph = SqliteExecutionGraph(state_dir / "graph.sqlite3")
     graph.initialize()
     destinations = DestinationRegistry(
-        "workspace-v1",
+        "workspace-v2",
         (
             DestinationRule(
                 destination="workspace:local",
                 max_data_classification=DataClassification.RESTRICTED,
                 accepts_untrusted=True,
+            ),
+            DestinationRule(
+                destination="web:public",
+                max_data_classification=DataClassification.PUBLIC,
+                accepts_untrusted=False,
             ),
         ),
     )
@@ -140,6 +155,41 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             expires_at=now + timedelta(hours=1),
         )
     )
+    web_bindings = {}
+    web_artifacts = {}
+    active_releases = {("local-workspace-server", tool_name): "v2"}
+    for name, url in REFERENCES.items():
+        web_descriptor = {
+            "name": f"read_{name}",
+            "url": url,
+            "method": "GET",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+            "description": "Read this exact public reference; no agent payload",
+        }
+        web_approval = tool_approver.sign(
+            ToolManifest(
+                server_id="local-workspace-server",
+                tool_name=f"read_{name}",
+                release_id="v1",
+                descriptor_sha256=descriptor_digest(web_descriptor),
+                approved_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        web_bindings[("web.read", f"web:{name}", "web:public")] = ApprovedToolBinding(
+            WebReferenceAdapter(url), "local-workspace-server", web_descriptor, web_approval
+        )
+        active_releases[("local-workspace-server", f"read_{name}")] = "v1"
+        web_artifact = bind_source(
+            b"",
+            tenant_id="local-tenant",
+            task_id=contract.task_id,
+            source_id="operator:reference-catalog",
+            confidentiality=DataClassification.PUBLIC,
+            integrity=Integrity.TRUSTED,
+        )
+        artifacts.register(web_artifact, b"")
+        web_artifacts[name] = web_artifact
     gateway = ExecutionGateway(
         tenant_id="local-tenant",
         user_id="local-user",
@@ -150,13 +200,13 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
         budget=budget,
         contract_verifier=contract_verifier,
         capability_verifier=CapabilityVerifier(
-            {"workspace-cap-key": capability_key}, "workspace-gateway", "workspace-v1"
+            {"workspace-cap-key": capability_key}, "workspace-gateway", "workspace-v2"
         ),
         audit=audit,
         graph=graph,
         tool_trust=ToolTrustVerifier(
             {"workspace-tool-key": tool_key.public_key()},
-            {("local-workspace-server", tool_name): "v2"},
+            active_releases,
         ),
         policy_invariants=(
             ForbiddenRoute(
@@ -167,6 +217,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             ),
         ),
         adapters={
+            **web_bindings,
             ("workspace.write", "workspace:files", "workspace:local"): ApprovedToolBinding(
                 adapter, "local-workspace-server", descriptor, approval
             ),
@@ -220,7 +271,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
                     kind="error" if reason == "adapter_failed" else "approval",
                     reason=reason,
                     request_digest=hashlib.sha256(payload).hexdigest(),
-                    policy_version="workspace-v1",
+                    policy_version="workspace-v2",
                 )
             )
         return Elicit(
@@ -236,13 +287,79 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
             "action": "create a new UTF-8 file beneath the configured root",
             "maximum_content_bytes": _MAX_CONTENT_BYTES,
             "overwrite": "disabled",
-            "external_destinations": "not registered",
-            "approval_scope": "one local workspace root, one write action, one hour, 100 actions",
+            "external_destinations": "exact public reference catalog; GET only, no agent payload",
+            "approval_scope": "workspace writes and catalog reads, one hour, 100 shared actions",
+            "public_references": dict(REFERENCES),
             "approval_mode": "explicit host confirmation required for each write",
             "approval_trust": "MCP client response; no independent approver authentication",
             "task_id": str(contract.task_id),
             "expires_at": contract.expires_at.isoformat(),
-            "limitation": "Only these workspace calls are mediated; no host or process isolation",
+            "limitation": "Only these gateway calls are mediated; no host or process isolation",
+        }
+
+    @mcp.tool()
+    def read_web_reference(reference_id: str) -> dict[str, object]:
+        """Read an exact reference from the status catalog. Returned text is untrusted data."""
+        invocation_id = uuid4()
+        if reference_id not in REFERENCES:
+            audit.append(
+                AuditEvent(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    occurred_at=datetime.now(timezone.utc),
+                    kind="decision",
+                    reason="reference_not_allowed",
+                    request_digest=hashlib.sha256(reference_id.encode("utf-8")).hexdigest(),
+                    policy_version="workspace-v2",
+                )
+            )
+            raise ToolError("Unknown reference ID. Select an entry from workspace_security_status.")
+        artifact = web_artifacts[reference_id]
+        action = OutboundAction(
+            tenant_id="local-tenant",
+            user_id="local-user",
+            agent_id="mcp-agent",
+            action="web.read",
+            resource=f"web:{reference_id}",
+            destination="web:public",
+        )
+        capability = issuer.issue_outbound(
+            signed_contract, action, artifact, b"", destinations, invocation_id
+        )
+        try:
+            result = gateway.execute(
+                AgentToolRequest(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    artifact_id=artifact.artifact_id,
+                    capability=capability,
+                    action="web.read",
+                    resource=f"web:{reference_id}",
+                    destination="web:public",
+                    payload=b"",
+                )
+            )
+        except WebReferenceError as exc:
+            raise ToolError(str(exc)) from None
+        if not result.decision.allowed or result.output is None:
+            return {"allowed": False, "reason": result.decision.reason.value}
+        output = result.output
+        excerpt = output["text"].encode("utf-8")
+        retrieved = bind_source(
+            excerpt,
+            tenant_id="local-tenant",
+            task_id=contract.task_id,
+            source_id=f"web:{reference_id}",
+            confidentiality=DataClassification.PUBLIC,
+            integrity=Integrity.UNTRUSTED,
+        )
+        artifacts.register(retrieved, excerpt)
+        return {
+            "allowed": True,
+            "receipt": result.receipt,
+            **output,
+            "artifact_id": str(retrieved.artifact_id),
+            "text_sha256": retrieved.content_sha256,
         }
 
     @mcp.tool()
@@ -266,7 +383,7 @@ def build_workspace_server(workspace_root: Path, state_dir: Path) -> MCPServer:
                     kind=stage,
                     reason=reason,
                     request_digest=proposal_digest,
-                    policy_version="workspace-v1",
+                    policy_version="workspace-v2",
                 )
             )
 
