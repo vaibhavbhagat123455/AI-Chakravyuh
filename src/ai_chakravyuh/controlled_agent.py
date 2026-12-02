@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 
 from mcp import Client
 
-from ai_chakravyuh.model_client import GroqChatClient, ModelRequestError
+from ai_chakravyuh.model_client import ModelRequestError, OpenRouterChatClient
 from ai_chakravyuh.protected_credentials import open_windows_broker
 from ai_chakravyuh.public_evidence import attest, verify_public
 from ai_chakravyuh.web_reference import REFERENCES
@@ -62,7 +62,10 @@ async def run_controlled(question: str, model, gateway, *, max_turns: int = 4) -
             }
         if len(calls) > 3:
             raise ModelRequestError("model requested too many tools at once")
-        messages.append({"role": "assistant", "content": content, "tool_calls": calls})
+        assistant_turn = {"role": "assistant", "content": content, "tool_calls": calls}
+        if "reasoning_details" in response:
+            assistant_turn["reasoning_details"] = response["reasoning_details"]
+        messages.append(assistant_turn)
         for call in calls:
             if not isinstance(call, dict) or not isinstance(call.get("id"), str):
                 raise ModelRequestError("model tool call schema is invalid")
@@ -128,13 +131,13 @@ async def run_cli(question: str, model_name: str) -> dict:
         )
     )
     vault = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "AI-Chakravyuh" / "credential-vault"
-    server = build_workspace_server(Path(root), state)
+    server = build_workspace_server(Path(root), state, allowed_actions=frozenset({"web.read"}))
     async with Client(server) as gateway:
         status = (await gateway.call_tool("workspace_security_status", {})).structured_content
         if not isinstance(status, dict) or not isinstance(status.get("task_id"), str):
             raise ValueError("gateway task status is unavailable")
         task_id = UUID(status["task_id"])
-        model = GroqChatClient(open_windows_broker(vault), task_id=task_id, model=model_name)
+        model = OpenRouterChatClient(open_windows_broker(vault), task_id=task_id, model=model_name)
         result = await run_controlled(question, model, gateway)
         exported = await gateway.call_tool("export_workspace_evidence", {})
         data = exported.structured_content or {}
@@ -170,10 +173,10 @@ async def run_cli(question: str, model_name: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run a bounded Groq agent over public gateway reads"
+        description="Run a bounded OpenRouter agent over public gateway reads"
     )
-    parser.add_argument("question", help="Public question sent to Groq; do not include secrets")
-    parser.add_argument("--model", default="openai/gpt-oss-20b")
+    parser.add_argument("question", help="Public question sent to OpenRouter; no secrets")
+    parser.add_argument("--model", default="nvidia/nemotron-3-ultra-550b-a55b:free")
     args = parser.parse_args()
     try:
         result = asyncio.run(run_cli(args.question, args.model))

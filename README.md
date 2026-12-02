@@ -1,6 +1,6 @@
 # AI Chakravyuh
 
-For the real public-reference model pilot, see [Controlled Groq agent](docs/controlled-agent.md). Its available tools are intentionally limited to the gateway's public reference reader.
+For the real public-reference model pilot, see [Controlled OpenRouter agent](docs/controlled-agent.md). Its available tools are intentionally limited to the gateway's public reference reader.
 
 AI Chakravyuh is an in-progress, model-agnostic security gateway for tool-using AI agents. The gateway will mediate supported side effects using approved task contracts, policy, data provenance, execution history, and isolated tool adapters.
 

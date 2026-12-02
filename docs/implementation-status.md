@@ -4,7 +4,7 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 
 | Module | Working implementation | Main missing boundary |
 | --- | --- | --- |
-| 01 Intent-bound authorization | Signed task contracts and exact grants gate real workspace, public web and fixed document inspection calls. | An authenticated person and external policy service do not issue desktop tasks. |
+| 01 Intent-bound authorization | Signed task contracts and exact grants gate real workspace, public web and fixed document inspection calls. The controlled agent has a `web.read`-only signed task, with out-of-scope denials audited. | An authenticated person and external policy service do not issue desktop tasks. |
 | 02 Information flow | Real gateway requests carry conservative labels and artifact digests. | Model answers, arbitrary browser reads and other desktop egress are not mediated. |
 | 03 Temporal graph | Real gateway actions are recorded in SQLite and checked against bounded history. | No distributed transaction or cross-client history. |
 | 04 Capabilities and identity | Task-bound, short-lived request capabilities and replay/budget controls. | Local `user_id` and `agent_id` are configured identities, not authenticated desktop principals. |
@@ -18,9 +18,9 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 12 Preflight | Real create-only file proposal binds content and parent identities for 120 seconds; state change rejects execution. | Same-user filesystem races remain; no database/API dry run. |
 | 13 Incident response | Operator task revocation and conditional denial-burst containment block subsequent budget reservations and record the reason. | In-flight calls may finish; no process termination or fleet quarantine. |
 | 14 Forensics | Full-chain audit, local HMAC checkpoint, public Ed25519 attestation, and a repository-pinned presentation public key. | A reviewer still needs a trusted commit ID; no immutable external anchor or SIEM. |
-| 15 Evaluation | Automated tests and a signed eight-check real-resource run when the private GitHub vault is configured; seven checks otherwise. A controlled Groq model runner now limits available tools to real public gateway reads, but has only mocked-provider tests so far. | No live Groq run yet, pinned AgentDojo/ASB benchmark, repeated model trials, baseline comparison or confidence intervals. |
+| 15 Evaluation | Automated tests and a signed eight-check real-resource run when the private GitHub vault is configured; seven checks otherwise. A controlled OpenRouter free-model runner now limits available tools to real public gateway reads, but has only mocked-provider tests so far. | No live model run yet, pinned AgentDojo/ASB benchmark, repeated model trials, baseline comparison or confidence intervals. |
 
-The integration is a controlled local prototype, about **70% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation, signed evidence and, when configured, metadata-only access to this private GitHub repository. The controlled model runner awaits a live Groq key test. They do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
+The integration is a controlled local prototype, about **70% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation, signed evidence and, when configured, metadata-only access to this private GitHub repository. The controlled model runner awaits a live OpenRouter key test. They do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
 
 ## Next engineering gates
 

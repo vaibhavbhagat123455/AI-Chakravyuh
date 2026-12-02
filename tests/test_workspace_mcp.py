@@ -19,6 +19,26 @@ def anyio_backend():
 
 
 @pytest.mark.anyio
+async def test_public_only_task_contract_rejects_memory_action(tmp_path: Path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    server = build_workspace_server(
+        workspace,
+        tmp_path / "state",
+        memory_key=b"m" * 32,
+        allowed_actions=frozenset({"web.read"}),
+    )
+    async with Client(server) as client:
+        status = (await client.call_tool("workspace_security_status", {})).structured_content
+        assert status["approval_scope"] == "web.read; one hour, 100 actions"
+        denied = await client.call_tool("save_untrusted_note", {"text": "not in scope"})
+        assert denied.is_error
+        evidence = (await client.call_tool("workspace_security_evidence", {})).structured_content
+        assert evidence["integrity"] == "verified"
+        assert any(event["reason"] == "capability_denied" for event in evidence["recent_events"])
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 async def test_workspace_server_creates_real_file_and_reports_verified_audit(
     tmp_path: Path, approve_workspace_write, mode

@@ -29,7 +29,7 @@ from ai_chakravyuh.budget import (
     RevokedInvocationError,
     RevokedTaskError,
 )
-from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
+from ai_chakravyuh.capability import CapabilityError, CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.codex_hook import default_state_dir
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
 from ai_chakravyuh.credential_broker import CredentialLeaseError, SqliteCredentialBroker
@@ -52,7 +52,7 @@ from ai_chakravyuh.memory_adapter import (
 from ai_chakravyuh.policy_proof import ForbiddenRoute
 from ai_chakravyuh.preflight import PreflightFileAdapter
 from ai_chakravyuh.protected_credentials import open_windows_broker
-from ai_chakravyuh.provenance import Integrity, bind_source
+from ai_chakravyuh.provenance import Integrity, LabeledArtifact, bind_source
 from ai_chakravyuh.sandbox import SandboxPolicyError, SandboxUnavailableError
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
 from ai_chakravyuh.storage import SqliteContractRepository
@@ -80,11 +80,26 @@ def build_workspace_server(
     sandbox_workspace: str | None = None,
     github_broker: SqliteCredentialBroker | None = None,
     memory_key: bytes | None = None,
+    allowed_actions: frozenset[str] | None = None,
 ) -> MCPServer:
     """Build a real-resource server with one exact local create-only capability."""
 
     workspace_root = workspace_root.resolve(strict=True)
     state_dir = state_dir.resolve()
+    available_actions = {
+        "workspace.write",
+        "memory.save",
+        "memory.recall",
+        "web.read",
+    }
+    if sandbox_distribution and sandbox_workspace:
+        available_actions.add("document.inspect")
+    if github_broker:
+        available_actions.add("github.read")
+    if allowed_actions is not None and (
+        not allowed_actions or not allowed_actions <= available_actions
+    ):
+        raise ValueError("allowed actions must be a nonempty subset of configured actions")
     if state_dir.is_relative_to(workspace_root) or workspace_root.is_relative_to(state_dir):
         raise ValueError("workspace and security state directories must be separate")
     adapter = LocalWorkspaceFileAdapter(workspace_root, max_bytes=_MAX_CONTENT_BYTES)
@@ -130,58 +145,62 @@ def build_workspace_server(
         issued_at=now,
         expires_at=now + timedelta(hours=1),
         max_actions=100,
-        grants=(
-            *(
-                (
-                    ActionGrant(
-                        action="document.inspect",
-                        resource="document:text",
-                        destinations=("sandbox:local",),
-                        max_data_classification=DataClassification.RESTRICTED,
-                    ),
-                )
-                if inspector
-                else ()
-            ),
-            ActionGrant(
-                action="workspace.write",
-                resource="workspace:files",
-                destinations=("workspace:local",),
-                max_data_classification=DataClassification.RESTRICTED,
-            ),
-            ActionGrant(
-                action="memory.save",
-                resource="memory:untrusted-notes",
-                destinations=("memory:local",),
-                max_data_classification=DataClassification.RESTRICTED,
-            ),
-            ActionGrant(
-                action="memory.recall",
-                resource="memory:untrusted-notes",
-                destinations=("agent:untrusted-data",),
-                max_data_classification=DataClassification.RESTRICTED,
-            ),
-            *(
-                (
-                    ActionGrant(
-                        action="github.read",
-                        resource=_RESOURCE,
-                        destinations=("agent:metadata",),
-                        max_data_classification=DataClassification.RESTRICTED,
-                    ),
-                )
-                if github_broker
-                else ()
-            ),
-            *(
+        grants=tuple(
+            grant
+            for grant in (
+                *(
+                    (
+                        ActionGrant(
+                            action="document.inspect",
+                            resource="document:text",
+                            destinations=("sandbox:local",),
+                            max_data_classification=DataClassification.RESTRICTED,
+                        ),
+                    )
+                    if inspector
+                    else ()
+                ),
                 ActionGrant(
-                    action="web.read",
-                    resource=f"web:{name}",
-                    destinations=("web:public",),
-                    max_data_classification=DataClassification.PUBLIC,
-                )
-                for name in REFERENCES
-            ),
+                    action="workspace.write",
+                    resource="workspace:files",
+                    destinations=("workspace:local",),
+                    max_data_classification=DataClassification.RESTRICTED,
+                ),
+                ActionGrant(
+                    action="memory.save",
+                    resource="memory:untrusted-notes",
+                    destinations=("memory:local",),
+                    max_data_classification=DataClassification.RESTRICTED,
+                ),
+                ActionGrant(
+                    action="memory.recall",
+                    resource="memory:untrusted-notes",
+                    destinations=("agent:untrusted-data",),
+                    max_data_classification=DataClassification.RESTRICTED,
+                ),
+                *(
+                    (
+                        ActionGrant(
+                            action="github.read",
+                            resource=_RESOURCE,
+                            destinations=("agent:metadata",),
+                            max_data_classification=DataClassification.RESTRICTED,
+                        ),
+                    )
+                    if github_broker
+                    else ()
+                ),
+                *(
+                    ActionGrant(
+                        action="web.read",
+                        resource=f"web:{name}",
+                        destinations=("web:public",),
+                        max_data_classification=DataClassification.PUBLIC,
+                    )
+                    for name in REFERENCES
+                ),
+            )
+            if allowed_actions is None or grant.action in allowed_actions
         ),
     )
     contract_verifier = ContractVerifier({"workspace-task-key": task_key}, "workspace-v2")
@@ -428,6 +447,31 @@ def build_workspace_server(
     issuer = TrustedCapabilityIssuer(
         "workspace-cap-key", capability_key, contract_verifier, "workspace-gateway"
     )
+
+    def issue_logged(
+        action: OutboundAction,
+        artifact: LabeledArtifact,
+        payload: bytes,
+        invocation_id: UUID,
+    ):
+        try:
+            return issuer.issue_outbound(
+                signed_contract, action, artifact, payload, destinations, invocation_id
+            )
+        except CapabilityError as exc:
+            audit.append(
+                AuditEvent(
+                    task_id=contract.task_id,
+                    invocation_id=invocation_id,
+                    occurred_at=datetime.now(timezone.utc),
+                    kind="decision",
+                    reason="capability_denied",
+                    request_digest=hashlib.sha256(payload).hexdigest(),
+                    policy_version="workspace-v2",
+                )
+            )
+            raise ToolError("Action denied by signed task scope or flow policy") from exc
+
     mcp = MCPServer(
         "AI Chakravyuh Local Workspace",
         request_state_security=RequestStateSecurity.ephemeral(ttl=120),
@@ -497,7 +541,8 @@ def build_workspace_server(
             "overwrite": "disabled",
             "external_destinations": "exact public reference catalog; GET only, no agent payload",
             "approval_scope": (
-                "configured writes, reads, inspection and notes; one hour, 100 actions"
+                ", ".join(sorted({grant.action for grant in contract.grants}))
+                + "; one hour, 100 actions"
             ),
             "public_references": dict(REFERENCES),
             "document_sandbox": "configured" if inspector else "not configured",
@@ -541,9 +586,7 @@ def build_workspace_server(
             resource="document:text",
             destination="sandbox:local",
         )
-        capability = issuer.issue_outbound(
-            signed_contract, action, artifact, payload, destinations, invocation_id
-        )
+        capability = issue_logged(action, artifact, payload, invocation_id)
         try:
             result = gateway.execute(
                 AgentToolRequest(
@@ -586,9 +629,7 @@ def build_workspace_server(
                 resource=_RESOURCE,
                 destination="agent:metadata",
             )
-            capability = issuer.issue_outbound(
-                signed_contract, action, github_artifact, b"", destinations, invocation_id
-            )
+            capability = issue_logged(action, github_artifact, b"", invocation_id)
             try:
                 result = gateway.execute(
                     AgentToolRequest(
@@ -647,9 +688,7 @@ def build_workspace_server(
             resource=f"web:{reference_id}",
             destination="web:public",
         )
-        capability = issuer.issue_outbound(
-            signed_contract, action, artifact, b"", destinations, invocation_id
-        )
+        capability = issue_logged(action, artifact, b"", invocation_id)
         try:
             result = gateway.execute(
                 AgentToolRequest(
@@ -710,9 +749,7 @@ def build_workspace_server(
             resource="memory:untrusted-notes",
             destination=destination,
         )
-        capability = issuer.issue_outbound(
-            signed_contract, action, artifact, payload, destinations, invocation_id
-        )
+        capability = issue_logged(action, artifact, payload, invocation_id)
         try:
             result = gateway.execute(
                 AgentToolRequest(
@@ -829,9 +866,7 @@ def build_workspace_server(
             resource="workspace:files",
             destination="workspace:local",
         )
-        capability = issuer.issue_outbound(
-            signed_contract, action, artifact, payload, destinations, invocation_id
-        )
+        capability = issue_logged(action, artifact, payload, invocation_id)
         try:
             result = gateway.execute(
                 AgentToolRequest(

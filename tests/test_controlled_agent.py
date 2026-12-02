@@ -6,11 +6,11 @@ from uuid import uuid4
 import pytest
 
 from ai_chakravyuh.controlled_agent import run_controlled
-from ai_chakravyuh.model_client import GroqChatClient, ModelRequestError
+from ai_chakravyuh.model_client import ModelRequestError, OpenRouterChatClient
 
 
 class ScriptedModel:
-    model = "openai/gpt-oss-20b"
+    model = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
     def __init__(self, replies):
         self.replies = iter(replies)
@@ -69,9 +69,11 @@ def test_runner_denies_model_requested_unregistered_tool():
 
 
 def test_runner_forwards_only_allowlisted_public_reference():
+    first = _call("read_web_reference", {"reference_id": "python-robots"})
+    first["reasoning_details"] = [{"type": "reasoning.text", "text": "Preserve verbatim"}]
     model = ScriptedModel(
         [
-            _call("read_web_reference", {"reference_id": "python-robots"}),
+            first,
             {"role": "assistant", "content": "The file disallows /accounts/."},
         ]
     )
@@ -83,6 +85,7 @@ def test_runner_forwards_only_allowlisted_public_reference():
         ("read_web_reference", {"reference_id": "python-robots"}),
         ("workspace_security_evidence", {}),
     ]
+    assert model.seen[1][0][2]["reasoning_details"] == first["reasoning_details"]
 
 
 @pytest.mark.parametrize(
@@ -103,7 +106,7 @@ def test_runner_rejects_bad_arguments_before_gateway(args):
 class FakeBroker:
     def issue_lease(self, **kwargs):
         assert kwargs["action"] == "model.infer"
-        assert kwargs["resource"] == "model:groq:chat-completions"
+        assert kwargs["resource"] == "model:openrouter:chat-completions"
         return object()
 
     def redeem(self, lease):
@@ -135,23 +138,33 @@ class FakeConnection:
         self.closed = True
 
 
-def test_groq_client_uses_fixed_endpoint_and_brokered_key():
+def test_openrouter_client_uses_fixed_endpoint_and_brokered_key():
     connection = FakeConnection()
-    client = GroqChatClient(FakeBroker(), task_id=uuid4(), connection_factory=lambda: connection)
+    client = OpenRouterChatClient(
+        FakeBroker(), task_id=uuid4(), connection_factory=lambda: connection
+    )
     reply = client.complete([{"role": "user", "content": "Public question"}], [])
     assert reply["content"] == "Done"
     method, path, body, headers = connection.request_data
-    assert (method, path) == ("POST", "/openai/v1/chat/completions")
+    assert (method, path) == ("POST", "/api/v1/chat/completions")
+    assert json.loads(body)["model"] == "nvidia/nemotron-3-ultra-550b-a55b:free"
     assert headers["Authorization"] == "Bearer test-secret-not-for-output"
     assert b"test-secret-not-for-output" not in body
     assert connection.closed
 
 
-def test_groq_client_does_not_include_provider_error_body():
+def test_openrouter_client_does_not_include_provider_error_body():
     connection = FakeConnection()
     connection.getresponse = lambda: SimpleNamespace(status=401)
-    client = GroqChatClient(FakeBroker(), task_id=uuid4(), connection_factory=lambda: connection)
+    client = OpenRouterChatClient(
+        FakeBroker(), task_id=uuid4(), connection_factory=lambda: connection
+    )
     with pytest.raises(ModelRequestError, match="HTTP 401") as error:
         client.complete([{"role": "user", "content": "Public question"}], [])
     assert "test-secret" not in str(error.value)
     assert connection.closed
+
+
+def test_openrouter_client_refuses_paid_model_id():
+    with pytest.raises(ValueError, match="explicit :free"):
+        OpenRouterChatClient(FakeBroker(), task_id=uuid4(), model="nvidia/nemotron-3-ultra")

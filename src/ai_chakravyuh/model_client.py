@@ -1,4 +1,4 @@
-"""Fixed-host, credential-brokered OpenAI-compatible chat request for Groq."""
+"""Fixed-host, credential-brokered chat request for a free OpenRouter model."""
 
 import http.client
 import json
@@ -9,18 +9,18 @@ from uuid import UUID, uuid4
 from ai_chakravyuh.credential_broker import CredentialLeaseError, SqliteCredentialBroker
 from ai_chakravyuh.web_reference import PinnedHTTPSConnection
 
-_HOST = "api.groq.com"
-_PATH = "/openai/v1/chat/completions"
+_HOST = "openrouter.ai"
+_PATH = "/api/v1/chat/completions"
 _MAX_REQUEST = 64_000
 _MAX_RESPONSE = 256_000
-_RESOURCE = "model:groq:chat-completions"
+_RESOURCE = "model:openrouter:chat-completions"
 
 
 class ModelRequestError(ValueError):
     """A model request failed without disclosing credentials or prompt text."""
 
 
-class GroqChatClient:
+class OpenRouterChatClient:
     """Use one DPAPI-backed credential lease per request; never return the key."""
 
     def __init__(
@@ -28,12 +28,17 @@ class GroqChatClient:
         broker: SqliteCredentialBroker,
         *,
         task_id: UUID,
-        model: str = "openai/gpt-oss-20b",
+        model: str = "nvidia/nemotron-3-ultra-550b-a55b:free",
         connection_factory=None,
     ) -> None:
-        valid_chars = "abcdefghijklmnopqrstuvwxyz0123456789-./_"
-        if not model or len(model) > 100 or any(c not in valid_chars for c in model):
-            raise ValueError("invalid model ID")
+        valid_chars = "abcdefghijklmnopqrstuvwxyz0123456789-./_:"
+        if (
+            not model
+            or len(model) > 100
+            or any(c not in valid_chars for c in model)
+            or not model.endswith(":free")
+        ):
+            raise ValueError("model ID must select an explicit :free variant")
         self._broker = broker
         self._task_id = task_id
         self.model = model
@@ -52,7 +57,8 @@ class GroqChatClient:
                 "messages": messages,
                 "tools": tools,
                 "tool_choice": "auto",
-                "max_completion_tokens": 1024,
+                "max_tokens": 2048,
+                "reasoning": {"enabled": True},
             },
             ensure_ascii=False,
             separators=(",", ":"),
@@ -64,7 +70,7 @@ class GroqChatClient:
                 tenant_id="local-tenant",
                 task_id=self._task_id,
                 invocation_id=uuid4(),
-                credential_id="groq-inference",
+                credential_id="openrouter-inference",
                 action="model.infer",
                 resource=_RESOURCE,
                 lifetime=timedelta(seconds=45),
