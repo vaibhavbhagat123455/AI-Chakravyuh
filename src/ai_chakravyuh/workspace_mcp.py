@@ -31,6 +31,7 @@ from ai_chakravyuh.budget import (
 )
 from ai_chakravyuh.capability import CapabilityVerifier, TrustedCapabilityIssuer
 from ai_chakravyuh.contracts import ActionGrant, DataClassification, TaskContract
+from ai_chakravyuh.credential_broker import CredentialLeaseError, SqliteCredentialBroker
 from ai_chakravyuh.document_inspection import DocumentInspectionAdapter
 from ai_chakravyuh.flow import DestinationRegistry, DestinationRule, OutboundAction
 from ai_chakravyuh.forensics import export_evidence, verify_evidence
@@ -39,9 +40,11 @@ from ai_chakravyuh.gateway import (
     ApprovedToolBinding,
     ExecutionGateway,
 )
+from ai_chakravyuh.github_read import _RESOURCE, GitHubReadError, GitHubReadmeAdapter
 from ai_chakravyuh.graph import SqliteExecutionGraph
 from ai_chakravyuh.policy_proof import ForbiddenRoute
 from ai_chakravyuh.preflight import PreflightFileAdapter
+from ai_chakravyuh.protected_credentials import open_windows_broker
 from ai_chakravyuh.provenance import Integrity, bind_source
 from ai_chakravyuh.sandbox import SandboxPolicyError, SandboxUnavailableError
 from ai_chakravyuh.signing import ContractVerifier, TrustedContractSigner
@@ -67,6 +70,7 @@ def build_workspace_server(
     *,
     sandbox_distribution: str | None = None,
     sandbox_workspace: str | None = None,
+    github_broker: SqliteCredentialBroker | None = None,
 ) -> MCPServer:
     """Build a real-resource server with one exact local create-only capability."""
 
@@ -125,6 +129,18 @@ def build_workspace_server(
                 max_data_classification=DataClassification.RESTRICTED,
             ),
             *(
+                (
+                    ActionGrant(
+                        action="github.read",
+                        resource=_RESOURCE,
+                        destinations=("agent:metadata",),
+                        max_data_classification=DataClassification.RESTRICTED,
+                    ),
+                )
+                if github_broker
+                else ()
+            ),
+            *(
                 ActionGrant(
                     action="web.read",
                     resource=f"web:{name}",
@@ -165,6 +181,11 @@ def build_workspace_server(
             DestinationRule(
                 destination="web:public",
                 max_data_classification=DataClassification.PUBLIC,
+                accepts_untrusted=False,
+            ),
+            DestinationRule(
+                destination="agent:metadata",
+                max_data_classification=DataClassification.RESTRICTED,
                 accepts_untrusted=False,
             ),
         ),
@@ -252,6 +273,41 @@ def build_workspace_server(
             inspector, "local-workspace-server", inspect_descriptor, inspect_approval
         )
         active_releases[("local-workspace-server", "inspect_document")] = "v1"
+    github_artifact = None
+    if github_broker:
+        github_descriptor = {
+            "name": "read_private_repo_readme",
+            "method": "GET",
+            "resource": _RESOURCE,
+            "output": "metadata-only",
+            "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        }
+        github_approval = tool_approver.sign(
+            ToolManifest(
+                server_id="local-workspace-server",
+                tool_name="read_private_repo_readme",
+                release_id="v1",
+                descriptor_sha256=descriptor_digest(github_descriptor),
+                approved_at=now,
+                expires_at=now + timedelta(hours=1),
+            )
+        )
+        web_bindings[("github.read", _RESOURCE, "agent:metadata")] = ApprovedToolBinding(
+            GitHubReadmeAdapter(github_broker, contract.task_id, "github-readonly"),
+            "local-workspace-server",
+            github_descriptor,
+            github_approval,
+        )
+        active_releases[("local-workspace-server", "read_private_repo_readme")] = "v1"
+        github_artifact = bind_source(
+            b"",
+            tenant_id="local-tenant",
+            task_id=contract.task_id,
+            source_id="operator:github-readme-scope",
+            confidentiality=DataClassification.PUBLIC,
+            integrity=Integrity.TRUSTED,
+        )
+        artifacts.register(github_artifact, b"")
     gateway = ExecutionGateway(
         tenant_id="local-tenant",
         user_id="local-user",
@@ -359,6 +415,9 @@ def build_workspace_server(
             "approval_scope": "configured writes, reads and inspection; one hour, 100 actions",
             "public_references": dict(REFERENCES),
             "document_sandbox": "configured" if inspector else "not configured",
+            "private_github_read": "configured metadata-only"
+            if github_broker
+            else "not configured",
             "approval_mode": "explicit host confirmation required for each write",
             "approval_trust": "MCP client response; no independent approver authentication",
             "preflight": "single-use; exact payload and parent identities; 120-second maximum",
@@ -425,6 +484,55 @@ def build_workspace_server(
             "receipt": result.receipt,
             "inspection": result.output,
         }
+
+    if github_broker:
+
+        @mcp.tool()
+        def read_private_repo_readme() -> dict[str, object]:
+            """Read only private README metadata through a scoped credential lease."""
+            invocation_id = uuid4()
+            action = OutboundAction(
+                tenant_id="local-tenant",
+                user_id="local-user",
+                agent_id="mcp-agent",
+                action="github.read",
+                resource=_RESOURCE,
+                destination="agent:metadata",
+            )
+            capability = issuer.issue_outbound(
+                signed_contract, action, github_artifact, b"", destinations, invocation_id
+            )
+            try:
+                result = gateway.execute(
+                    AgentToolRequest(
+                        task_id=contract.task_id,
+                        invocation_id=invocation_id,
+                        artifact_id=github_artifact.artifact_id,
+                        capability=capability,
+                        action="github.read",
+                        resource=_RESOURCE,
+                        destination="agent:metadata",
+                        payload=b"",
+                    )
+                )
+            except (
+                GitHubReadError,
+                CredentialLeaseError,
+                BudgetExhaustedError,
+                RevokedTaskError,
+                RevokedInvocationError,
+            ) as exc:
+                raise ToolError(str(exc)) from None
+            return {
+                "allowed": result.decision.allowed,
+                "reason": result.decision.reason.value,
+                "receipt": result.receipt,
+                "metadata": result.output,
+                "confidentiality": "restricted",
+                "limitation": (
+                    "Metadata is returned to the MCP client; other client tools are not mediated."
+                ),
+            }
 
     @mcp.tool()
     def read_web_reference(reference_id: str) -> dict[str, object]:
@@ -663,11 +771,13 @@ def main() -> None:
             Path(os.environ.get("LOCALAPPDATA", Path.home())) / "AI-Chakravyuh" / "workspace-state",
         )
     )
+    github_vault = os.environ.get("AI_CHAKRAVYUH_GITHUB_VAULT")
     build_workspace_server(
         Path(root_value),
         state_dir,
         sandbox_distribution=os.environ.get("AI_CHAKRAVYUH_WSL_DISTRO"),
         sandbox_workspace=os.environ.get("AI_CHAKRAVYUH_LINUX_WORKSPACE"),
+        github_broker=open_windows_broker(Path(github_vault)) if github_vault else None,
     ).run(transport="stdio")
 
 

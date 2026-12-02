@@ -4,9 +4,16 @@ import json
 from uuid import uuid4
 
 import pytest
+from mcp import Client
 
 from ai_chakravyuh.credential_broker import SqliteCredentialBroker
 from ai_chakravyuh.github_read import _RESOURCE, GitHubReadError, GitHubReadmeAdapter
+from ai_chakravyuh.workspace_mcp import build_workspace_server
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
 
 
 class Response:
@@ -124,3 +131,27 @@ def test_github_response_must_match_exact_file(tmp_path, change):
     )
     with pytest.raises(GitHubReadError, match="failed validation"):
         adapter.execute(b"")
+
+
+@pytest.mark.anyio
+async def test_private_read_is_gateway_scoped_and_returns_metadata_only(tmp_path, monkeypatch):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    stored = broker(tmp_path)
+    connection = Connection(repository_body())
+    monkeypatch.setattr(
+        GitHubReadmeAdapter, "_default_connection", staticmethod(lambda: connection)
+    )
+    async with Client(
+        build_workspace_server(workspace, tmp_path / "state", github_broker=stored)
+    ) as client:
+        tools = await client.list_tools()
+        assert "read_private_repo_readme" in {item.name for item in tools.tools}
+        result = await client.call_tool("read_private_repo_readme", {})
+        assert result.structured_content["allowed"] is True
+        assert result.structured_content["metadata"]["raw_content_returned"] is False
+        evidence = (await client.call_tool("workspace_security_evidence", {})).structured_content
+        assert evidence["integrity"] == "verified"
+    assert "private repository README" not in str(result)
+    assert "github_pat_private-test-token" not in str(result)
+    assert "github_pat_private-test-token" not in str(evidence)
