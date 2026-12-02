@@ -22,7 +22,7 @@ $env:AI_CHAKRAVYUH_WORKSPACE_ROOT='D:\Engineering Vaibhav Bhagat\5th Sem Hackath
 
 Use only public questions. The question and fetched public text leave this laptop for Groq inference. The model ID defaults to `openai/gpt-oss-20b`; `--model` can select a model the account actually permits. The runner does not select or upgrade an account plan. Groq's free tier has limits, and availability may change. It does not make a paid account free.
 
-The result includes the answer, every model-requested tool name and runner/gateway decision, and whether the workspace audit verified. It does not include the API key. The runner has a narrow tool surface, but it is a local process without OS isolation. It cannot attest to ChatGPT Desktop, Codex, Kimi, or Antigravity calls outside this runner. Prompt injection can still distort the answer; the security claim here is restricted tool execution, not answer correctness.
+The result includes the answer, every model-requested tool name and runner/gateway decision, and whether the workspace audit verified. A successful run also writes `results.json`, `evidence.json`, `attestation.json`, and `public-key.hex` under the reported evidence directory. The Ed25519 attestation binds the exact result and audit bundle; the runner refuses to use a different public key from this repository's presentation pin. The result does not include the API key. The runner has a narrow tool surface, but it is a local process without OS isolation. It cannot attest to ChatGPT Desktop, Codex, Kimi, or Antigravity calls outside this runner. Prompt injection can still distort the answer; the security claim here is restricted tool execution, not answer correctness.
 
 ## Source checks
 

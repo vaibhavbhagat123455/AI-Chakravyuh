@@ -4,14 +4,17 @@ import argparse
 import asyncio
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from mcp import Client
 
 from ai_chakravyuh.model_client import GroqChatClient, ModelRequestError
 from ai_chakravyuh.protected_credentials import open_windows_broker
+from ai_chakravyuh.public_evidence import attest, verify_public
 from ai_chakravyuh.web_reference import REFERENCES
+from ai_chakravyuh.windows_key_protection import WindowsDpapiKeyStore
 from ai_chakravyuh.workspace_mcp import build_workspace_server
 
 _SYSTEM = (
@@ -130,10 +133,39 @@ async def run_cli(question: str, model_name: str) -> dict:
         status = (await gateway.call_tool("workspace_security_status", {})).structured_content
         if not isinstance(status, dict) or not isinstance(status.get("task_id"), str):
             raise ValueError("gateway task status is unavailable")
-        model = GroqChatClient(
-            open_windows_broker(vault), task_id=UUID(status["task_id"]), model=model_name
-        )
-        return await run_controlled(question, model, gateway)
+        task_id = UUID(status["task_id"])
+        model = GroqChatClient(open_windows_broker(vault), task_id=task_id, model=model_name)
+        result = await run_controlled(question, model, gateway)
+        exported = await gateway.call_tool("export_workspace_evidence", {})
+        data = exported.structured_content or {}
+        if exported.is_error or not isinstance(data, dict) or data.get("integrity") != "verified":
+            raise ValueError("gateway evidence export failed")
+        bundle = data.get("bundle_json")
+        if not isinstance(bundle, str):
+            raise ValueError("gateway evidence bundle is unavailable")
+    summary = {
+        "task_id": str(task_id),
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "question": question,
+        **result,
+        "model_output_trust": "untrusted; signature binds local run output, not answer truth",
+    }
+    bundle_bytes = bundle.encode("utf-8")
+    result_bytes = json.dumps(summary, indent=2).encode("utf-8")
+    pinned = Path(__file__).resolve().parents[2] / "docs" / "evidence-public-key.hex"
+    key_store = WindowsDpapiKeyStore(state / "public-evidence-key.dpapi", "public-evidence-signing")
+    seed = key_store.load_existing() if pinned.is_file() else key_store.load_or_create()
+    signature, public_key = attest(bundle_bytes, seed, result_bytes)
+    verify_public(bundle_bytes, signature, public_key, result_bytes)
+    if pinned.is_file() and public_key.hex() != pinned.read_text(encoding="ascii").strip():
+        raise ValueError("presentation evidence key differs from repository pin")
+    output = state / "runs" / uuid4().hex
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "results.json").write_bytes(result_bytes)
+    (output / "evidence.json").write_bytes(bundle_bytes)
+    (output / "attestation.json").write_bytes(signature)
+    (output / "public-key.hex").write_text(public_key.hex() + "\n", encoding="ascii")
+    return {"evidence_directory": str(output), **summary}
 
 
 def main() -> None:
