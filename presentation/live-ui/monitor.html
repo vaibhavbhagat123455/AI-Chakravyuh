@@ -3,46 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Chakravyuh · Live Chat Monitor</title>
-  <link rel="stylesheet" href="/static/demo.css">
+  <meta name="theme-color" content="#f4f8fc">
+  <title>AI Chakravyuh · Live Security Flow</title>
   <link rel="stylesheet" href="/static/monitor.css">
   <script src="/static/monitor.js" defer></script>
 </head>
 <body>
-  <div class="page-shell">
+  <div class="app-shell">
     <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">◉</span><span>AI <strong>Chakravyuh</strong></span></div>
-      <div class="top-right"><span class="top-label">SECOND-CHAT LIVE MONITOR</span><span id="connection-badge" class="live-badge running"><span class="pulse"></span>Connecting</span></div>
+      <a class="brand" href="/monitor" aria-label="AI Chakravyuh home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>AI <strong>CHAKRAVYUH</strong></span>
+      </a>
+      <div class="topbar-right">
+        <span class="live-caption"><i></i> LIVE SECURITY OBSERVABILITY</span>
+        <span id="connection-badge" class="connection-badge connecting"><i></i><span>Connecting</span></span>
+      </div>
     </header>
+
     <main>
-      <section class="monitor-hero">
-        <div><div class="eyebrow">LIVE LOCAL AUDIT · NO REPLAYED EVENTS</div><h1>See the decision as you chat.</h1><p>Open a new local Codex chat beside this dashboard. Tool requests caught by the Codex hook and actions sent through the workspace gateway appear here within seconds.</p></div>
-        <div class="monitor-visual" aria-hidden="true"><div>CODEX CHAT</div><span>→</span><div class="visual-shield">CHAKRAVYUH</div><span>→</span><div>REAL TOOL</div></div>
+      <section class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span>LOCAL DEMONSTRATION</span><span class="eyebrow-line"></span><span>REAL AUDIT EVENTS</span></div>
+          <h1>Every tool call.<br><em>One clear story.</em></h1>
+          <p>Watch the request move through the Codex hook and security gateway. Decisions and effects appear here as the audit records arrive.</p>
+          <div class="hero-foot"><span class="hero-icon">↗</span><span>Updates automatically <b>·</b> no chat text or tool arguments displayed</span></div>
+        </div>
+        <div class="hero-art" aria-label="Request passes through policy checks before reaching a real tool">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="orbit-core"><span class="core-eye">◉</span><small>REQUEST</small></div>
+          <div class="orbit-node node-one"><span>AI</span></div>
+          <div class="orbit-node node-two"><span>✓</span></div>
+          <div class="orbit-node node-three"><span>↗</span></div>
+          <div class="orbit-label label-one">POLICY</div><div class="orbit-label label-two">EVIDENCE</div>
+        </div>
       </section>
-      <section class="setup-status" aria-label="Connection status">
-        <div><span class="setup-label">Codex hook</span><strong id="hook-setup">Checking…</strong></div>
-        <div><span class="setup-label">Workspace policy</span><strong id="policy-setup">Checking…</strong></div>
-        <div><span class="setup-label">Audit integrity</span><strong id="integrity-setup">Checking…</strong></div>
+
+      <section class="status-strip" aria-label="System readiness">
+        <div class="status-item"><span class="status-icon icon-shield">⌑</span><div><small>CODEX HOOK</small><strong id="hook-setup">Checking…</strong></div><span id="hook-dot" class="status-dot"></span></div>
+        <div class="status-item"><span class="status-icon icon-gateway">◇</span><div><small>GATEWAY POLICY</small><strong id="policy-setup">Checking…</strong></div><span id="policy-dot" class="status-dot"></span></div>
+        <div class="status-item"><span class="status-icon icon-audit">⌁</span><div><small>AUDIT INTEGRITY</small><strong id="integrity-setup">Checking…</strong></div><span id="integrity-dot" class="status-dot"></span></div>
       </section>
-      <section class="monitor-metrics" aria-label="Live event counts">
-        <div class="monitor-metric allowed"><span>ALLOWED</span><strong id="allowed-count">0</strong><small>approved decisions</small></div>
-        <div class="monitor-metric blocked"><span>DENIALS</span><strong id="blocked-count">0</strong><small>denial records; effect depends on the source</small></div>
-        <div class="monitor-metric executed"><span>EXECUTED</span><strong id="executed-count">0</strong><small>gateway outcomes</small></div>
+
+      <section class="metrics-row" aria-label="New events since monitor opened">
+        <article class="metric-card metric-allowed"><div class="metric-top"><span>ALLOWED</span><span class="metric-symbol">✓</span></div><strong id="allowed-count">0</strong><small>Policy checks passed</small><div class="metric-bar"><i></i></div></article>
+        <article class="metric-card metric-denied"><div class="metric-top"><span>DENIALS</span><span class="metric-symbol">⊘</span></div><strong id="blocked-count">0</strong><small>Denied decisions recorded</small><div class="metric-bar"><i></i></div></article>
+        <article class="metric-card metric-executed"><div class="metric-top"><span>EXECUTED</span><span class="metric-symbol">↗</span></div><strong id="executed-count">0</strong><small>Gateway outcomes recorded</small><div class="metric-bar"><i></i></div></article>
+        <article class="metric-card metric-chain"><div class="metric-top"><span>CHAIN STATUS</span><span class="metric-symbol">⌁</span></div><strong id="chain-status">CHECKING</strong><small>Full local history checked</small><div class="metric-bar"><i></i></div></article>
       </section>
-      <section class="monitor-main">
-        <div class="monitor-panel">
-          <div class="panel-head"><div><div class="eyebrow">LIVE EVENT STREAM</div><h2>What happened</h2></div><span id="event-total">Watching for tool calls</span></div>
-          <div id="empty-stream" class="empty-stream"><span>◉</span><strong>Waiting for a new Codex chat action</strong><p>The timeline starts at the audit head when this monitor opens. Earlier events are not presented as live.</p></div>
+
+      <section class="workflow-section" aria-labelledby="workflow-title">
+        <div class="section-head"><div><div class="eyebrow">REQUEST LIFECYCLE</div><h2 id="workflow-title">Live security workflow</h2></div><div id="workflow-state" class="workflow-state"><span class="state-light"></span><span>Waiting for activity</span></div></div>
+        <div id="workflow" class="workflow" aria-live="polite">
+          <div class="flow-line"><span id="flow-progress" class="flow-progress"></span><span class="flow-particle"></span></div>
+          <article class="flow-step" data-step="chat"><span class="step-icon">✳</span><span class="step-index">01</span><strong>Agent request</strong><small>Tool call received</small><span class="step-state">WAITING</span></article>
+          <article class="flow-step" data-step="hook"><span class="step-icon">⌑</span><span class="step-index">02</span><strong>Codex hook</strong><small>Local policy decision</small><span class="step-state">WAITING</span></article>
+          <article class="flow-step" data-step="gateway"><span class="step-icon">◇</span><span class="step-index">03</span><strong>Gateway policy</strong><small>Scope and route checked</small><span class="step-state">WAITING</span></article>
+          <article class="flow-step" data-step="effect"><span class="step-icon">↗</span><span class="step-index">04</span><strong>Resource action</strong><small>Run or reject</small><span class="step-state">WAITING</span></article>
+          <article class="flow-step" data-step="evidence"><span class="step-icon">⌁</span><span class="step-index">05</span><strong>Audit evidence</strong><small>Chain integrity checked</small><span class="step-state">WAITING</span></article>
+        </div>
+        <div class="flow-legend"><span><i class="legend-allowed"></i>Allowed</span><span><i class="legend-denied"></i>Denied</span><span><i class="legend-neutral"></i>Not observed</span><span class="flow-disclaimer">The display follows recorded events; it cannot see unhooked tools.</span></div>
+      </section>
+
+      <section class="lower-grid">
+        <div class="activity-panel">
+          <div class="panel-heading"><div><div class="eyebrow">LIVE AUDIT STREAM</div><h2>What just happened</h2></div><span id="event-total" class="event-count">Listening…</span></div>
+          <div id="empty-stream" class="empty-stream"><span class="empty-orb">◉</span><strong>Ready when the chat makes a tool call</strong><p>New activity appears here after this page starts. Older events are not replayed.</p></div>
           <ol id="event-list" class="event-list" aria-live="polite" hidden></ol>
         </div>
-        <aside class="monitor-side">
-          <div class="side-card"><div class="eyebrow">THE PRESENTER FLOW</div><h2>Four short messages</h2><ol><li>Ask for workspace security status.</li><li>Read the approved Python.org reference.</li><li>Request a reference outside the catalog; watch the gateway deny it.</li><li>Ask for both audit evidence reports.</li></ol><p>The exact messages are in <strong>docs/chat-monitor-demo.md</strong>.</p></div>
-          <div class="side-card evidence-card"><div class="eyebrow">VERIFIED AUDIT</div><p>Hook events: <strong id="hook-events">0</strong></p><p>Gateway events: <strong id="gateway-events">0</strong></p><p>Hook chain: <code id="hook-head">—</code></p><p>Gateway chain: <code id="gateway-head">—</code></p></div>
+        <aside class="side-column">
+          <div class="evidence-panel">
+            <div class="panel-heading"><div><div class="eyebrow">VERIFIABLE RECORDS</div><h2>Evidence health</h2></div><span class="evidence-icon">⌁</span></div>
+            <div class="evidence-row"><span>Codex hook records</span><strong id="hook-events">0</strong></div>
+            <div class="evidence-row"><span>Gateway records</span><strong id="gateway-events">0</strong></div>
+            <div class="hash-row"><span>Hook chain head</span><code id="hook-head">—</code></div>
+            <div class="hash-row"><span>Gateway chain head</span><code id="gateway-head">—</code></div>
+            <p class="evidence-note">Hash checks show local record consistency. They are not an external signature or proof of complete host coverage.</p>
+          </div>
+          <div class="scope-panel"><span class="scope-icon">i</span><div><strong>What this demo covers</strong><p>Calls routed through the workspace gateway and supported Codex hook events. Hosted search and specialized desktop tools may be outside coverage.</p></div></div>
         </aside>
       </section>
-        <aside class="boundary"><strong>What this proves</strong><span>A gateway denial rejects its registered resource action. A hook denial record shows the policy decision, but does not alone prove Codex prevented the tool from running. Hosted search and specialized paths are outside this coverage; hook failures can allow a call. This view reads redacted audit metadata, not chat text or tool arguments.</span></aside>
     </main>
-    <footer>AI Chakravyuh · Read-only local monitor · Events shown only after this monitor started</footer>
+    <footer><span>AI CHAKRAVYUH</span><span>LOCAL OBSERVABILITY CONSOLE</span><span>Only redacted audit metadata is shown</span></footer>
   </div>
 </body>
 </html>
