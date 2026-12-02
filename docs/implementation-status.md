@@ -4,7 +4,7 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 
 | Module | Working implementation | Main missing boundary |
 | --- | --- | --- |
-| 01 Intent-bound authorization | Signed task contracts and exact grants gate real workspace, public web and fixed document inspection calls. The controlled agent has a `web.read`-only signed task, with out-of-scope denials audited. | An authenticated person and external policy service do not issue desktop tasks. |
+| 01 Intent-bound authorization | Signed task contracts and exact grants gate real workspace, public web and fixed document inspection calls. The controlled agent uses action-limited signed tasks, with out-of-scope denials audited. A Windows current-token SID adapter identifies the local account and was exercised on this laptop, but it is not wired into desktop task issuance. | An authenticated person and external policy service do not issue desktop tasks. |
 | 02 Information flow | Real gateway requests carry conservative labels and artifact digests. | Model answers, arbitrary browser reads and other desktop egress are not mediated. |
 | 03 Temporal graph | Real gateway actions are recorded in SQLite and checked against bounded history. | No distributed transaction or cross-client history. |
 | 04 Capabilities and identity | Task-bound, short-lived request capabilities and replay/budget controls. | Local `user_id` and `agent_id` are configured identities, not authenticated desktop principals. |

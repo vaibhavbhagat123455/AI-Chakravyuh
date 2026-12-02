@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+.codex-finalizer/
 dist/
 /demo_state/
 *.sqlite3
