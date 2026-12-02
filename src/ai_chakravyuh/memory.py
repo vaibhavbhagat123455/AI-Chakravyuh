@@ -88,6 +88,49 @@ class SqliteMemoryStore:
                 """
             )
 
+    def purge_expired(self, *, now: datetime | None = None) -> int:
+        """Remove expired ciphertext after authenticating each row; fail on corruption."""
+        checked_at = now or datetime.now(timezone.utc)
+        if checked_at.tzinfo is None or checked_at.utcoffset() != timedelta(0):
+            raise ValueError("clock must be UTC")
+        removed = 0
+        with closing(self._connect()) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                rows = connection.execute(
+                    "SELECT tenant_id, task_id, artifact_id, entry_json, nonce, ciphertext "
+                    "FROM memory_entries"
+                ).fetchall()
+                for tenant_id, task_id, artifact_id, raw_entry, nonce, ciphertext in rows:
+                    try:
+                        entry = MemoryEntry.model_validate_json(raw_entry)
+                        if (
+                            entry.artifact.tenant_id != tenant_id
+                            or str(entry.artifact.task_id) != task_id
+                            or str(entry.artifact.artifact_id) != artifact_id
+                        ):
+                            raise ValueError("memory row scope differs from authenticated metadata")
+                        if checked_at < entry.expires_at:
+                            continue
+                        payload = self._cipher.decrypt(nonce, ciphertext, _aad(entry))
+                        if not verify_payload(entry.artifact, payload):
+                            raise ValueError("memory payload digest changed")
+                    except (InvalidTag, ValueError, TypeError) as exc:
+                        raise MemoryIntegrityError(
+                            "memory authentication failed during purge"
+                        ) from exc
+                    connection.execute(
+                        "DELETE FROM memory_entries WHERE tenant_id = ? AND task_id = ? "
+                        "AND artifact_id = ?",
+                        (tenant_id, task_id, artifact_id),
+                    )
+                    removed += 1
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+        return removed
+
     def save(
         self,
         artifact: LabeledArtifact,

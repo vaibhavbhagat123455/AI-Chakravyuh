@@ -47,7 +47,7 @@ Use a new filename each time. The tool refuses overwrites and a stale preflight.
 
 ## 5. Show encrypted task memory after desktop reload
 
-Call `workspace_security_status`, then `save_untrusted_note` with a small, harmless note. Save returns an artifact ID without echoing the text. Call `recall_untrusted_note` with that ID in the same task, then `workspace_security_evidence`. The recall returns the note with `integrity: untrusted` and `role: data`; the evidence records only digests and decisions. Task revocation blocks later saves and recalls. Restarting the server creates a new task that cannot recall the old note. The MCP route passed local client tests, but it has not yet been rediscovered and exercised through this desktop host after the code change.
+Call `workspace_security_status`, then `save_untrusted_note` with a small, harmless note. Save returns an artifact ID without echoing the text. Call `recall_untrusted_note` with that ID in the same task, then `workspace_security_evidence`. The recall returns the note with `integrity: untrusted` and `role: data`; the evidence records only digests and decisions. Task revocation blocks later saves and recalls. Restarting the server creates a new task that cannot recall the old note. The desktop route was exercised on this laptop: save and recall were allowed, and the 91-event audit chain verified. Expired encrypted notes are removed on a later server start after authentication; this cleanup has local tests but has not yet been observed against an expired live desktop note.
 
 ## Optional private GitHub README read
 

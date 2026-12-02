@@ -107,6 +107,7 @@ def build_workspace_server(
             memory_key = secrets.token_bytes(32)
     memory_store = SqliteMemoryStore(memory_path, memory_key)
     memory_store.initialize()
+    memory_store.purge_expired()
     now = datetime.now(timezone.utc)
     task_key = secrets.token_bytes(32)
     capability_key = secrets.token_bytes(32)
@@ -123,7 +124,7 @@ def build_workspace_server(
         user_id="local-user",
         agent_id="mcp-agent",
         approved_by="local-operator-config",
-        purpose="Create new untrusted text files in the configured local workspace",
+        purpose="Mediate local workspace, reference, document, GitHub, and task-memory actions",
         policy_version="workspace-v2",
         issued_at=now,
         expires_at=now + timedelta(hours=1),
@@ -494,7 +495,9 @@ def build_workspace_server(
             "maximum_content_bytes": _MAX_CONTENT_BYTES,
             "overwrite": "disabled",
             "external_destinations": "exact public reference catalog; GET only, no agent payload",
-            "approval_scope": "configured writes, reads and inspection; one hour, 100 actions",
+            "approval_scope": (
+                "configured writes, reads, inspection and notes; one hour, 100 actions"
+            ),
             "public_references": dict(REFERENCES),
             "document_sandbox": "configured" if inspector else "not configured",
             "private_github_read": "configured metadata-only"

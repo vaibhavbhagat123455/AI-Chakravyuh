@@ -81,3 +81,35 @@ def test_unknown_source_and_mismatched_payload_cannot_persist(tmp_path: Path) ->
     with pytest.raises(MemoryIntegrityError, match="does not match"):
         store.save(artifact, b"changed", NOW + timedelta(hours=1), now=NOW)
     assert store.get("tenant-a", artifact.task_id, artifact.artifact_id, now=NOW) is None
+
+
+def test_expired_memory_is_removed_after_authentication(tmp_path: Path) -> None:
+    store, artifact, payload = setup(tmp_path)
+    store.save(artifact, payload, NOW + timedelta(hours=1), now=NOW)
+    newer = bind_source(
+        b"still active",
+        tenant_id="tenant-a",
+        task_id=artifact.task_id,
+        source_id="agent:unverified-note",
+        confidentiality=DataClassification.RESTRICTED,
+        integrity=Integrity.UNTRUSTED,
+    )
+    store.save(newer, b"still active", NOW + timedelta(hours=3), now=NOW)
+    assert store.purge_expired(now=NOW + timedelta(hours=2)) == 1
+    assert store.get("tenant-a", artifact.task_id, artifact.artifact_id, now=NOW) is None
+    assert (
+        store.get("tenant-a", newer.task_id, newer.artifact_id, now=NOW).payload == b"still active"
+    )
+    assert store.purge_expired(now=NOW + timedelta(hours=2)) == 0
+
+
+def test_purge_refuses_corrupt_expired_memory(tmp_path: Path) -> None:
+    store, artifact, payload = setup(tmp_path)
+    store.save(artifact, payload, NOW + timedelta(hours=1), now=NOW)
+    with sqlite3.connect(tmp_path / "memory.sqlite3") as connection:
+        connection.execute("UPDATE memory_entries SET ciphertext = ?", (b"corrupted",))
+    with pytest.raises(MemoryIntegrityError, match="authentication failed during purge"):
+        store.purge_expired(now=NOW + timedelta(hours=2))
+    with sqlite3.connect(tmp_path / "memory.sqlite3") as connection:
+        count = connection.execute("SELECT count(*) FROM memory_entries").fetchone()[0]
+    assert count == 1
