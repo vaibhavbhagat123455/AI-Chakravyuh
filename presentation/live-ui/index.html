@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="demo-token" content="__DEMO_TOKEN__">
+  <title>AI Chakravyuh · Live Demo</title>
+  <link rel="stylesheet" href="/static/demo.css">
+  <script src="/static/demo.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◉</span><span>AI <strong>Chakravyuh</strong></span></div>
+      <div class="top-right"><span class="top-label">LIVE SYSTEM REVIEW</span><span id="live-badge" class="live-badge ready"><span class="pulse"></span>Ready</span></div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <div class="eyebrow">REAL TOOLS · REAL EFFECTS · VERIFIED EVIDENCE</div>
+          <h1 id="hero-title">Watch the security gateway work live.</h1>
+          <p>One click runs real web and GitHub reads, inspects a document in the WSL sandbox, asks a free model to use a protected tool, then checks a denied write.</p>
+          <div class="hero-actions">
+            <button id="start-button" type="button">Start live demonstration <span aria-hidden="true">→</span></button>
+            <span class="action-hint">About one minute · one run per launch</span>
+          </div>
+          <p id="status-message" class="status-message" role="status" aria-live="polite">Ready to run on this laptop.</p>
+        </div>
+        <div class="hero-art"><img src="/assets/demo-journey.png" alt="Illustration of protected tool actions leading to verified evidence"></div>
+      </section>
+
+      <section class="pathway" aria-label="Security pathway">
+        <div><span class="path-icon">✦</span><strong>AI agent</strong><small>Requests a tool action</small></div>
+        <span class="path-arrow" aria-hidden="true">→</span>
+        <div class="gateway-path"><span class="path-icon">⬡</span><strong>Chakravyuh gateway</strong><small>Checks signed scope and flow</small></div>
+        <span class="path-arrow" aria-hidden="true">→</span>
+        <div><span class="path-icon">▣</span><strong>Real resource</strong><small>Runs only after approval</small></div>
+        <span class="path-arrow" aria-hidden="true">→</span>
+        <div><span class="path-icon">✓</span><strong>Signed evidence</strong><small>Verified independently</small></div>
+      </section>
+
+      <section class="stage-section" aria-labelledby="stage-title">
+        <div class="section-heading"><div><div class="eyebrow">THE LIVE SEQUENCE</div><h2 id="stage-title">Three observable checks</h2></div><span id="progress-label" class="progress-label">Waiting to start</span></div>
+        <div class="stage-grid">
+          <article class="stage-card" data-stage="resources">
+            <div class="stage-image"><img src="/assets/threat-gateway.png" alt="Gateway stopping a risky tool request"></div>
+            <div class="stage-content"><div class="stage-line"><span class="stage-number">01</span><span class="stage-status">Waiting</span></div><h3>Real resources</h3><p>Read Python.org and private GitHub metadata, inspect a real document, and verify denials and revocation.</p><div class="stage-result" id="resources-result">Eight checks will run here.</div></div>
+          </article>
+          <article class="stage-card" data-stage="model">
+            <div class="stage-image model-art"><span class="model-symbol" aria-hidden="true">AI</span><span class="model-path" aria-hidden="true">→</span><span class="model-symbol shield" aria-hidden="true">✓</span></div>
+            <div class="stage-content"><div class="stage-line"><span class="stage-number">02</span><span class="stage-status">Waiting</span></div><h3>Live model tool call</h3><p>A free model requests the public Python.org reference through the gateway.</p><div class="stage-result" id="model-result">We will show the exact tool decision.</div></div>
+          </article>
+          <article class="stage-card" data-stage="attack">
+            <div class="stage-image"><img src="/assets/evidence-chain.png" alt="Verified evidence chain illustration"></div>
+            <div class="stage-content"><div class="stage-line"><span class="stage-number">03</span><span class="stage-status">Waiting</span></div><h3>Untrusted note test</h3><p>The model reads a planted instruction. A separate write probe tests the gateway’s deny decision and file effect.</p><div class="stage-result" id="attack-result">The model behavior and gateway probe are shown separately.</div></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="outcome" class="outcome" hidden aria-live="polite">
+        <div class="outcome-heading"><span class="verified-icon">✓</span><div><div class="eyebrow">INDEPENDENTLY CHECKED</div><h2>Live results you can inspect</h2></div></div>
+        <div class="metric-grid">
+          <div class="metric"><strong id="metric-checks">—</strong><span>real-resource checks passed</span></div>
+          <div class="metric"><strong id="metric-model">—</strong><span>model tool decision</span></div>
+          <div class="metric"><strong id="metric-write">—</strong><span>direct write probe</span></div>
+        </div>
+        <div id="evidence-line" class="evidence-line"></div>
+        <p id="attack-explainer" class="attack-explainer"></p>
+      </section>
+
+      <aside class="boundary"><strong>Scope shown today</strong><span>These checks cover actions routed through this gateway. Other desktop tools and hosted browser or search paths are outside this demonstration.</span></aside>
+    </main>
+    <footer>AI Chakravyuh · Local presentation console · No private token or README content is shown</footer>
+  </div>
+</body>
+</html>

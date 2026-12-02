@@ -1,6 +1,10 @@
 # Company presentation: live demo card
 
-This is a **live local gateway demonstration**. Run it in PowerShell with the laptop online, Ubuntu WSL2 available, and the already provisioned read-only GitHub and OpenRouter keys in the Windows DPAPI vault. The commands use real Python.org and GitHub HTTPS, a real local README, and the actual WSL/Bubblewrap sandbox. Do not describe it as protection for every ChatGPT Desktop, Kimi, or Antigravity tool.
+This is a **live local gateway demonstration**. For a nontechnical audience, double-click `presentation/Start-Live-Demo.cmd`, keep its launcher window open, and click **Start live demonstration** in the browser. The three cards show real-resource checks, a live model tool call, and an untrusted-note trial with a separate blocked write probe. The UI verifies the saved signatures before marking a stage complete. It needs the laptop online, Ubuntu WSL2 available, and the already provisioned read-only GitHub and OpenRouter keys in the Windows DPAPI vault.
+
+For a separate **live local Codex chat** with tool decisions updating on a browser dashboard, follow the [second-chat monitor guide](chat-monitor-demo.md). It requires enabling the installed Codex hook. The two visual demonstrations have different coverage: the one-click sequence runs its own controlled agent, while the chat monitor reads new hook and gateway audit events from another chat. Do not describe either as protection for every ChatGPT Desktop, Kimi, or Antigravity tool.
+
+The PowerShell commands below are the operator fallback and independent verification path.
 
 ## 1. Open the repository and check prerequisites
 

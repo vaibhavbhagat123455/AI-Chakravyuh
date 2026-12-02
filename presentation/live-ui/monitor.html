@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Chakravyuh · Live Chat Monitor</title>
+  <link rel="stylesheet" href="/static/demo.css">
+  <link rel="stylesheet" href="/static/monitor.css">
+  <script src="/static/monitor.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">◉</span><span>AI <strong>Chakravyuh</strong></span></div>
+      <div class="top-right"><span class="top-label">SECOND-CHAT LIVE MONITOR</span><span id="connection-badge" class="live-badge running"><span class="pulse"></span>Connecting</span></div>
+    </header>
+    <main>
+      <section class="monitor-hero">
+        <div><div class="eyebrow">LIVE LOCAL AUDIT · NO REPLAYED EVENTS</div><h1>See the decision as you chat.</h1><p>Open a new local Codex chat beside this dashboard. Tool requests caught by the Codex hook and actions sent through the workspace gateway appear here within seconds.</p></div>
+        <div class="monitor-visual" aria-hidden="true"><div>CODEX CHAT</div><span>→</span><div class="visual-shield">CHAKRAVYUH</div><span>→</span><div>REAL TOOL</div></div>
+      </section>
+      <section class="setup-status" aria-label="Connection status">
+        <div><span class="setup-label">Codex hook</span><strong id="hook-setup">Checking…</strong></div>
+        <div><span class="setup-label">Workspace policy</span><strong id="policy-setup">Checking…</strong></div>
+        <div><span class="setup-label">Audit integrity</span><strong id="integrity-setup">Checking…</strong></div>
+      </section>
+      <section class="monitor-metrics" aria-label="Live event counts">
+        <div class="monitor-metric allowed"><span>ALLOWED</span><strong id="allowed-count">0</strong><small>approved decisions</small></div>
+        <div class="monitor-metric blocked"><span>DENIALS</span><strong id="blocked-count">0</strong><small>denial records; effect depends on the source</small></div>
+        <div class="monitor-metric executed"><span>EXECUTED</span><strong id="executed-count">0</strong><small>gateway outcomes</small></div>
+      </section>
+      <section class="monitor-main">
+        <div class="monitor-panel">
+          <div class="panel-head"><div><div class="eyebrow">LIVE EVENT STREAM</div><h2>What happened</h2></div><span id="event-total">Watching for tool calls</span></div>
+          <div id="empty-stream" class="empty-stream"><span>◉</span><strong>Waiting for a new Codex chat action</strong><p>The timeline starts at the audit head when this monitor opens. Earlier events are not presented as live.</p></div>
+          <ol id="event-list" class="event-list" aria-live="polite" hidden></ol>
+        </div>
+        <aside class="monitor-side">
+          <div class="side-card"><div class="eyebrow">THE PRESENTER FLOW</div><h2>Four short messages</h2><ol><li>Ask for workspace security status.</li><li>Read the approved Python.org reference.</li><li>Request a reference outside the catalog; watch the gateway deny it.</li><li>Ask for both audit evidence reports.</li></ol><p>The exact messages are in <strong>docs/chat-monitor-demo.md</strong>.</p></div>
+          <div class="side-card evidence-card"><div class="eyebrow">VERIFIED AUDIT</div><p>Hook events: <strong id="hook-events">0</strong></p><p>Gateway events: <strong id="gateway-events">0</strong></p><p>Hook chain: <code id="hook-head">—</code></p><p>Gateway chain: <code id="gateway-head">—</code></p></div>
+        </aside>
+      </section>
+        <aside class="boundary"><strong>What this proves</strong><span>A gateway denial rejects its registered resource action. A hook denial record shows the policy decision, but does not alone prove Codex prevented the tool from running. Hosted search and specialized paths are outside this coverage; hook failures can allow a call. This view reads redacted audit metadata, not chat text or tool arguments.</span></aside>
+    </main>
+    <footer>AI Chakravyuh · Read-only local monitor · Events shown only after this monitor started</footer>
+  </div>
+</body>
+</html>
