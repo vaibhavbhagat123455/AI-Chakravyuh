@@ -17,10 +17,10 @@ Updated 2 December 2026. This tracks the user's *AI Chakravyuh 2.0 Project Bluep
 | 11 Multi-agent trust | Signed attenuation/delegation library. | No authenticated agent registry or gateway enforcement for delegated workers. |
 | 12 Preflight | Real create-only file proposal binds content and parent identities for 120 seconds; state change rejects execution. | Same-user filesystem races remain; no database/API dry run. |
 | 13 Incident response | Operator task revocation and conditional denial-burst containment block subsequent budget reservations and record the reason. | In-flight calls may finish; no process termination or fleet quarantine. |
-| 14 Forensics | Full-chain audit, local HMAC checkpoint, and public Ed25519 attestation of evidence and run results. | Trust in the public key needs an independent channel; no external append-only anchor or SIEM. |
+| 14 Forensics | Full-chain audit, local HMAC checkpoint, public Ed25519 attestation, and a repository-pinned presentation public key. | A reviewer still needs a trusted commit ID; no immutable external anchor or SIEM. |
 | 15 Evaluation | Automated tests and a signed eight-check real-resource run when the private GitHub vault is configured; seven checks otherwise. The new check stores and recalls bytes from the real selected document. | No pinned AgentDojo/ASB benchmark, repeated model trials, baseline comparison or confidence intervals. |
 
-The integration is a controlled local prototype, about **65% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation, signed evidence and, when configured, metadata-only access to this private GitHub repository. They do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
+The integration is a controlled local prototype, about **70% of the planned prototype scope** by judgment, not a measured percentage of production readiness. The real checks use Python.org HTTPS, a selected local document, WSL isolation, path denial, revocation, signed evidence and, when configured, metadata-only access to this private GitHub repository. They do not show resistance to prompt injection across all agent tools. The synthetic MCP server remains for regression tests and is not the real-resource presentation path.
 
 ## Next engineering gates
 

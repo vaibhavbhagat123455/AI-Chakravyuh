@@ -29,7 +29,7 @@ Replace `<run-id>` with the directory printed by the preceding command:
 uv run --locked python -m ai_chakravyuh.public_evidence --bundle "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\evidence.json" --results "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\results.json" --attestation "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\attestation.json" --public-key "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\public-key.hex"
 ```
 
-This verifier needs no private key or live server. The public key must be compared with a fingerprint retained through an independent trusted channel; a key delivered beside evidence alone does not prove the signer. The saved dashboard is a task-scoped view for discussion, while the signed evidence and results are the items to verify.
+This verifier needs no private key or live server. For this laptop, replace the run-local `--public-key` value with `docs/evidence-public-key.hex`, the reviewed repository pin. Verify that file against a Git commit ID obtained independently. A key delivered only beside the evidence does not prove the signer. See [evidence key](evidence-key.md) for the observed fingerprint and limitations. The saved dashboard is a task-scoped view for discussion, while the signed evidence and results are the items to verify.
 
 ```powershell
 Start-Process "$env:LOCALAPPDATA\AI-Chakravyuh\workspace-state\runs\<run-id>\dashboard.html"
